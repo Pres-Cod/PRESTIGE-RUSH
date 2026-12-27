@@ -170,17 +170,42 @@ function tileMaterial(colour) {
   return m;
 }
 
-// Hand-painted sign that hangs out over the pavement
-function bladeTexture([name, back]) {
-  const [c, ctx] = canvas(256, 128);
-  ctx.fillStyle = back;
-  ctx.fillRect(0, 0, 256, 128);
-  ctx.strokeStyle = 'rgba(255,246,226,0.8)';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(8, 8, 240, 112);
-  signText(ctx, name, 128, 66, 40, 220);
-  weather(ctx, 256, 128, 0.1, 0.3);
-  return mat(0xffffff, 0.8, { map: texture(c) });
+// Neon sign that hangs out over the pavement: glowing tubes on a dark board
+const NEON = ['#ff3d7f', '#27d3ff', '#ffa01f', '#a566ff', '#3dffa8'];
+function bladeTexture([name], i) {
+  const [c, ctx] = canvas(512, 256);
+  const colour = NEON[i % NEON.length];
+  const second = NEON[(i + 2) % NEON.length];
+  ctx.fillStyle = '#0d0b16';
+  ctx.fillRect(0, 0, 512, 256);
+  // A soft halo, the coloured glass, then a thin bright core
+  const tube = (colourOf, width, draw) => {
+    for (const [glow, line, look] of [[26, width, colourOf], [0, width, colourOf], [0, width * 0.3, '#ffffff']]) {
+      ctx.shadowColor = colourOf;
+      ctx.shadowBlur = glow;
+      ctx.lineWidth = line;
+      ctx.strokeStyle = look;
+      draw();
+    }
+    ctx.shadowBlur = 0;
+  };
+  tube(second, 11, () => {
+    ctx.beginPath();
+    ctx.roundRect(24, 24, 464, 208, 34);
+    ctx.stroke();
+  });
+  ctx.font = `bold ${Math.min(92, 760 / name.length + 18)}px ${DEVANAGARI}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = colour;
+  ctx.shadowBlur = 24;
+  ctx.fillStyle = colour;
+  ctx.fillText(name, 256, 134, 410);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = `#${new THREE.Color(colour).lerp(new THREE.Color('#ffffff'), 0.55).getHexString()}`;
+  ctx.fillText(name, 256, 134, 410);
+  // Unlit by the sun and brighter than paper, so the camera makes it glow
+  return new THREE.MeshBasicMaterial({ map: texture(c), color: new THREE.Color().setScalar(LIGHT ? 1.2 : 1.45) });
 }
 
 // How many of each style to build; enough that a whole street never runs out
@@ -227,7 +252,7 @@ export function* makeBuildings() {
   };
   const blade = (y) => {
     const z = any([-3.2, 3.2]);
-    return [slab(1.3, 0.65, 0.09, any(signs), -3.75, y, z), slab(1.4, 0.05, 0.05, steel, -3.7, y + 0.38, z)];
+    return [slab(1.9, 0.95, 0.1, any(signs), -4.05, y, z), slab(2, 0.05, 0.05, steel, -4, y + 0.53, z)];
   };
   const rooftop = (h) => {
     const out = [];
@@ -295,7 +320,7 @@ export function* makeBuildings() {
         parts.add(slab(0.75, 1.9, 2.7, wood, -3.35, y, 0), slab(1, 0.14, 3.1, wood, -3.4, y + 1, 0), slab(0.95, 0.12, 2.9, wood, -3.4, y - 1, 0));
         for (let k = 0; k < 9; k++) parts.add(slab(0.05, 1.5, 0.05, ledge, -3.75, y, -1.15 + k * 0.288));
       }
-      if (i % 2) parts.add(...blade(rand(3.3, 3.8)));
+      parts.add(...blade(rand(3.4, 3.9)));
       if (i % 4 === 1) for (let k = 0; k < 3; k++) parts.add(...flowerPot(-3.35, 0, -3.4 + k * 0.5));
       if (i % 4 === 2) parts.add(...laundry(-3.35, h * 0.66, -3.8, -0.9));
       g.add(bake(parts));

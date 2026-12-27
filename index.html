@@ -29,7 +29,7 @@ html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #8db4d3;
+  background: #1d1f4e;
   color: var(--ivory);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   user-select: none;
@@ -224,11 +224,6 @@ b { font-variant-numeric: tabular-nums; }
 .stats { display: flex; justify-content: center; align-items: center; gap: 20px; font-size: 15px; color: var(--soft); }
 .stats b { color: #fff; }
 .new-best { padding: 3px 10px; border-radius: 6px; background: var(--gold); color: #201703; font-weight: 700; }
-.tiles { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.tiles li { padding: 9px 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); font-size: 12px; color: var(--soft); }
-.tiles li span { display: block; }
-.tiles b { display: block; font-size: 18px; color: #fff; }
-.tiles .you { background: rgba(232, 184, 75, 0.2); outline: 1.5px solid var(--gold); }
 
 .missions { list-style: none; margin: 0; padding: 4px 14px; border-radius: 14px; background: var(--glass); text-align: left; }
 .missions li { display: flex; align-items: center; gap: 11px; padding: 8px 0; }
@@ -256,10 +251,6 @@ b { font-variant-numeric: tabular-nums; }
 .word i.on { background: var(--ivory); color: var(--navy); }
 .word i.on:nth-child(6) { color: var(--crimson); }
 .hud .word { display: flex; margin-top: 10px; }
-.chip .word { margin-left: 4px; vertical-align: middle; }
-.chip .word i { width: 11px; height: 14px; font-size: 9px; }
-.word.big { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; }
-.word.big i { width: auto; height: 26px; font-size: 16px; }
 .pop-word { padding: 2px 12px; border-radius: 8px; background: var(--ivory); color: var(--navy); font: 700 26px Georgia, "Times New Roman", serif; letter-spacing: 3px; text-shadow: none; }
 
 /* Rank and achievements */
@@ -269,8 +260,6 @@ b { font-variant-numeric: tabular-nums; }
 .rank-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 14px; }
 .rank-top span { font-size: 12px; color: var(--soft); }
 .rank-link { font-size: 13px; color: var(--gold); white-space: nowrap; }
-.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.chip { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; font-weight: 600; }
 .awards { grid-template-rows: auto minmax(0, 1fr); max-height: calc(100dvh - 32px); }
 .awards h2 { font-size: 22px; }
 .awards .bank { white-space: nowrap; }
@@ -294,22 +283,7 @@ b { font-variant-numeric: tabular-nums; }
   transform: scaleY(-1);
 }
 .go-brand img { display: block; width: min(230px, 62%); margin: 0 auto; }
-.go-tag { margin-top: 8px; color: var(--navy); font-size: 13px; font-weight: 700; }
 
-.go-main { display: grid; grid-template-columns: 138px 1fr; gap: 14px; align-items: center; }
-.go-main figure { margin: 0; }
-#go-carpet { display: block; width: 100%; border-radius: 2px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); }
-.go-main figcaption { margin-top: 8px; font-size: 12px; color: var(--soft); }
-.go-main figcaption b { display: block; font-size: 14px; color: #fff; }
-.go-side { display: grid; gap: 12px; min-width: 0; }
-.go-side .go-score { font-size: 42px; }
-.go-side .stats { flex-wrap: wrap; gap: 6px 14px; }
-
-/* Journey summary */
-.trip { display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); text-align: left; }
-.trip img { width: 56px; height: 56px; border-radius: 7px; background: #fff; }
-.trip b, .trip span { display: block; font-size: 13px; }
-.trip span { margin-top: 2px; color: var(--soft); }
 .hint small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; }
 .menu-sub { margin: 8px 0 0; font-size: 17px; font-weight: 600; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8); }
 .lang { font-size: 16px; font-weight: 700; }
@@ -333,18 +307,12 @@ b { font-variant-numeric: tabular-nums; }
   .menu .brand-logo { width: 38vw; }
   .go-brand img { width: 44%; }
 }
-@media (max-height: 900px) {
-  .branded .chips, .go-tag { display: none; }
-  .go-main { grid-template-columns: 116px 1fr; }
-}
 
 /* The end screen's buttons stay in reach while the rest scrolls */
 .branded .btn-row { position: sticky; bottom: -16px; margin: 0 -22px; padding: 10px 22px 20px; background: #18233e; }
 @media (max-height: 760px) {
-  .go-tag { display: none; }
   .go-brand { padding-block: 10px 8px; }
   .go-brand img { width: 150px; }
-  .go-main { grid-template-columns: 112px 1fr; }
 }
 
 /* Phones held sideways */
@@ -376,7 +344,7 @@ b { font-variant-numeric: tabular-nums; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: linear-gradient(#2f5f98, #8db4d3 55%, #e9c9a0);
+  background: linear-gradient(#231d4f, #8d3f7c 45%, #f6865f 78%, #ffc37a);
   touch-action: manipulation;
   transition: opacity 0.4s;
 }
@@ -404,6 +372,114 @@ b { font-variant-numeric: tabular-nums; }
 .ld-bottom p { margin: 0 0 12px; min-height: 44px; display: grid; place-items: center; font-size: 16px; line-height: 1.35; }
 .ld-road { height: 16px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .ld-road i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--crimson) 0 14px, var(--gold) 14px 17px); transform: scaleX(0.04); transform-origin: left; transition: transform 0.35s; }
+
+/* Street style: heavy condensed capitals, ink outlines, hard edges and a sunset behind the menus */
+:root { --poster: "Avenir Next Condensed", Impact, "Roboto Condensed", sans-serif-condensed, "Arial Narrow", sans-serif; --ink: #0b0a12; --hot: #ff3d7f; }
+.menu h1, .card h2, .ld-top h2, .play-btn, .gold-btn, .ghost-btn, .slam, .place b, .hud-score, .mult, .pop, .hint { font-family: var(--poster); font-weight: 900; text-transform: uppercase; }
+.menu {
+  background:
+    linear-gradient(rgba(29, 31, 78, 0.55), rgba(141, 63, 124, 0.12) 34%, transparent 55%, rgba(11, 10, 18, 0.85));
+}
+.menu h1 {
+  display: inline-block;
+  margin-top: 16px;
+  font-size: clamp(58px, 17vw, 104px);
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+  font-style: italic;
+  color: #fff;
+  -webkit-text-stroke: 10px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 5px 6px 0 var(--hot);
+  transform: rotate(-4deg);
+}
+.menu-sub { font-weight: 700; margin-top: 16px; }
+.missions, .rank, .card, .race, .toast, .hint, .icon-btn, .play-btn, .gold-btn, .ghost-btn, .brand-logo { border-radius: 5px; }
+.menu .missions, .menu .rank { background: rgba(11, 10, 18, 0.78); border: 0; border-left: 5px solid var(--hot); }
+.menu .rank { border-left-color: var(--gold); }
+.play-btn, .gold-btn, .ghost-btn { font-size: 23px; letter-spacing: 0.02em; }
+.play-btn { background: var(--crimson); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+.play-btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+.gold-btn { border: 3px solid var(--ink); }
+.ghost-btn { background: rgba(11, 10, 18, 0.78); border: 3px solid rgba(255, 255, 255, 0.85); }
+.card h2 { font-size: 34px; line-height: 1; }
+.branded { background: linear-gradient(rgba(29, 31, 78, 0.8), rgba(141, 63, 124, 0.62) 55%, rgba(246, 134, 95, 0.55)); }
+.branded .card { border: 3px solid var(--ink); background: rgba(17, 18, 40, 0.97); }
+.branded .btn-row { background: #111228; }
+#go-place { font-size: 42px; font-style: italic; color: var(--gold); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+
+/* In play the numbers sit straight on the picture, outlined so they read over anything */
+.hud { padding: 2px 4px; background: none; }
+.hud-score { font-size: 50px; }
+.hud-score, .hud-sub, .mult, .pop { -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.hud-sub { font-size: 18px; font-weight: 800; }
+.mult { font-size: 28px; }
+.combo-bar { height: 9px; border-radius: 0; border: 2px solid var(--ink); background: rgba(11, 10, 18, 0.6); }
+.race { background: rgba(11, 10, 18, 0.6); }
+.pop { font-size: 27px; font-style: italic; text-shadow: none; }
+.pop-word { -webkit-text-stroke: 0; font-style: normal; }
+.hint { font-size: 22px; background: rgba(11, 10, 18, 0.8); border: 0; border-bottom: 4px solid var(--hot); }
+.hint small { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-transform: none; }
+
+.slam {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(transparent 20%, rgba(60, 0, 14, 0.75));
+  pointer-events: none;
+}
+.slam b { padding: 6px 30px; font-size: clamp(64px, 20vw, 170px); font-style: italic; line-height: 1; color: #ff3a4c; -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; animation: slam 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes slam { from { transform: scale(2.4) rotate(-12deg); opacity: 0; } to { transform: rotate(-5deg); } }
+
+.place { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 76px); z-index: 11; max-width: 80vw; text-align: right; pointer-events: none; animation: arrive 0.5s ease-out both; }
+.place b { display: block; font-size: clamp(44px, 12vw, 80px); font-style: italic; line-height: 0.95; -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; }
+.place span { font-size: 16px; font-weight: 700; color: #ffd27a; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+@keyframes arrive { from { transform: translateX(60px); opacity: 0; } }
+
+:lang(ne) :is(.menu h1, .card h2, .play-btn, .gold-btn, .ghost-btn, .slam, .place b, .pop, .hint) { font-family: "Kohinoor Devanagari", "Noto Sans Devanagari", Mangal, sans-serif; font-style: normal; letter-spacing: 0; line-height: 1.25; }
+@media (max-height: 520px) {
+  .menu h1 { margin-top: 4px; font-size: 44px; }
+  .play-btn, .gold-btn, .ghost-btn { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .slam b, .place { animation: none; } }
+
+.hud .word i { background: rgba(11, 10, 18, 0.72); color: rgba(255, 255, 255, 0.6); }
+.hud .word i.on { background: var(--ivory); color: var(--navy); }
+.hud .word i.on:nth-child(6) { color: var(--crimson); }
+
+/* Phones: keep the numbers small and out of the way of the road */
+@media (max-width: 600px), (max-height: 520px) {
+  .hud { padding: 0; }
+  .hud-main { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 8px; }
+  .hud-score { font-size: 29px; }
+  .hud-score, .hud-sub, .mult { -webkit-text-stroke-width: 3.5px; }
+  .hud-tries { order: 1; margin: 0; font-size: 10px; letter-spacing: 0; }
+  .hud-sub { order: 2; grid-column: 1 / -1; gap: 9px; margin-top: 1px; font-size: 13px; }
+  .combo { gap: 6px; margin-top: 2px; }
+  .mult { min-width: 0; font-size: 17px; }
+  .combo-bar { width: 62px; height: 7px; }
+  .hud .word { gap: 1px; margin-top: 4px; }
+  .hud .word i { width: 11px; height: 13px; border-radius: 2px; font-size: 9px; }
+  .powers { gap: 5px; margin-top: 6px; }
+  .power { width: 34px; height: 34px; font-size: 15px; }
+  .corner { gap: 6px; }
+  .icon-btn { width: 40px; height: 40px; }
+  .race { top: calc(max(14px, env(safe-area-inset-top)) + 46px); width: 108px; padding: 3px 7px; font-size: 11px; }
+  .race li { gap: 5px; padding: 1px 0; }
+  .hint { font-size: 18px; padding: 8px 16px; }
+  .place b { font-size: 38px; -webkit-text-stroke-width: 6px; }
+  .place span { font-size: 14px; }
+}
+
+/* The end screen: the result, one joke and what to do next */
+.branded .card { gap: 14px; padding-bottom: 20px; }
+.branded .go-line { font-size: 17px; }
+.branded .go-score { font-size: 76px; font-family: var(--poster); font-weight: 900; }
+.branded .stats { font-size: 18px; }
+.new-best { justify-self: center; }
+.branded .btn-row { position: static; margin: 6px 0 0; padding: 0; background: none; }
 </style>
 </head>
 <body>
@@ -517,6 +593,8 @@ b { font-variant-numeric: tabular-nums; }
     </div>
     <ol id="hud-race" class="race" aria-label="Race positions"></ol>
     <div id="shout" class="shout" aria-hidden="true" hidden></div>
+    <div id="slam" class="slam" aria-hidden="true" hidden><b></b></div>
+    <div id="place" class="place" role="status" hidden><b></b><span></span></div>
     <div id="hint" class="hint" role="status" hidden></div>
 
     <div id="toast" class="toast" role="status" hidden>
@@ -557,29 +635,12 @@ b { font-variant-numeric: tabular-nums; }
       <div class="card">
         <div class="go-brand">
           <img id="go-logo" alt="Prestige Flooring" draggable="false" />
-          <div class="go-tag">Wall-to-wall excellence</div>
         </div>
         <h2 id="go-place"></h2>
         <div id="go-line" class="go-line"></div>
-        <div class="go-main">
-          <figure>
-            <canvas id="go-carpet" width="480" height="640" role="img"></canvas>
-            <figcaption><b id="go-design"></b><span id="go-design-note"></span></figcaption>
-          </figure>
-          <div class="go-side">
-            <div id="go-score" class="go-score">0</div>
-        <div class="stats"><span id="go-new-best" class="new-best" data-t="New best">New best</span><span><span data-t="Best">Best</span> <b id="go-best">0</b></span><span>🥟 <b id="go-momos">+0</b></span></div>
-            <div id="go-word" class="word big" role="img"></div>
-          </div>
-        </div>
-        <ol id="go-race" class="tiles" aria-label="Race result"></ol>
-        <div class="trip">
-          <img src="./public/assets/visit-nepal.png" alt="Visit Nepal" draggable="false" />
-          <div><b id="go-trip"></b><span id="go-next"></span></div>
-        </div>
-        <div id="go-unlocked" class="chips" aria-label="Achievements earned this run" hidden></div>
-        <button id="go-rank" class="rank" type="button"></button>
-        <button id="btn-revive" class="gold-btn" type="button"></button>
+        <div id="go-score" class="go-score">0</div>
+        <span id="go-new-best" class="new-best" data-t="New best">New best</span>
+        <div class="stats"><b id="go-dist"></b><span>🥟 <b id="go-momos">+0</b></span><span><span data-t="Best">Best</span> <b id="go-best">0</b></span></div>
         <div class="btn-row">
           <button id="btn-menu" class="ghost-btn" type="button" data-t="Menu">Menu</button>
           <button id="btn-retry" class="play-btn" type="button" data-t="Play again">Play again</button>
@@ -905,8 +966,7 @@ const NEPALI = {
   'Phewa Lake, below the Annapurnas': 'अन्नपूर्णको काखमा फेवाताल',
   'Everest, the top of the world': 'संसारको सर्वोच्च शिखर',
   'Welcome to {place}': '{place}मा स्वागत छ',
-  'Your journey: {places}': 'तपाईंको यात्रा: {places}',
-  'Next stop: {place}, {m} m away': 'अर्को गन्तव्य: {place}, {m} मि. टाढा',
+
   // Playing
   You: 'तपाईं', Maya: 'माया', Raju: 'राजु', out: 'बाहिर', '{n} m': '{n} मि.', 'Go!': 'जाऔं!',
   'Swipe or use ← → to change lanes': 'लेन बदल्न स्वाइप गर्नुहोस् वा ← → थिच्नुहोस्',
@@ -924,8 +984,7 @@ const NEPALI = {
   'You won the race!': 'तपाईंले दौड जित्नुभयो!', '{place} place': '{place} स्थान', '1st': 'पहिलो', '2nd': 'दोस्रो', '3rd': 'तेस्रो',
   'New personal best. Dami!': 'नयाँ व्यक्तिगत कीर्तिमान। दामी!', 'Ek choti feri!': 'एक चोटि फेरि!', 'So close, dai!': 'झन्डै पुगेको थियो!',
   'Chiya break, then rematch.': 'चिया खाऔं, अनि फेरि दौडौं।', 'One more run?': 'अझै एक उडान?',
-  '+{n} and {prize} prize': '+{n} र पुरस्कार {prize}', 'Keep flying · 🥟 {n}': 'उडान जारी · 🥟 {n}',
-  '+{n} more': 'थप {n}',
+
   'Next letter {c} · +{n} 🥟': 'अर्को अक्षर {c} · +{n} 🥟', 'PRESTIGE complete': 'PRESTIGE पूरा',
   // Ranks
   '{n} to {rank}': '{rank} हुन {n} बाँकी', 'Top rank': 'सर्वोच्च दर्जा',
@@ -944,6 +1003,7 @@ const NEPALI = {
   'High Flyer': 'उच्च उडान', 'Wall to Wall': 'भित्तादेखि भित्ता', 'Momo Lover': 'मम प्रेमी', 'Rug Hopper': 'गलैंचा उफ्रने', 'Marigold Bow': 'सयपत्री नमन',
   'Khatra Player': 'खत्रा खेलाडी', 'Combo Weaver': 'कम्बो बुनकर', 'Chiya Power': 'चियाको शक्ति', 'Power Shopper': 'पावर सङ्कलक',
   'Trusted Installer': 'भरपर्दो कालिगड', 'Nepal Explorer': 'नेपाल यात्री',
+  'Bigriyo!': 'बिग्रियो!',
   // Jokes
   'You caught {n} momos while waiting!': 'पर्खँदा तपाईंले {n} मम समात्नुभयो!',
   'Moo? This is my road.': 'म्बाँ? यो मेरो बाटो हो।',
@@ -963,7 +1023,7 @@ const NEPALI = {
   'Good carpet. Bad parking.': 'कार्पेट राम्रो। पार्किङ नराम्रो।',
   'Next time, try going around it.': 'अर्को पटक छेउबाट जानुहोस् है।',
   // Carpets
-  'Your carpet': 'तपाईंको कार्पेट', 'Fly through Nepal. Win the race!': 'नेपाल घुम्दै उड्नुहोस्। दौड जित्नुहोस्!',
+ 'Fly through Nepal. Win the race!': 'नेपाल घुम्दै उड्नुहोस्। दौड जित्नुहोस्!',
   'Prestige Royal': 'प्रेस्टिज रोयल', 'Everest Gold': 'सगरमाथा सुन', 'Dashain Crimson': 'दसैं रातो', 'Phewa Teal': 'फेवा नीलो', 'Dhaka Heritage': 'ढाका सम्पदा', 'Tihar Lights': 'तिहार झिलिमिली',
 };
 
@@ -1009,16 +1069,6 @@ function translatePage() {
 // Carpet designs made of six parts, drawn at any size.
 
 const plainDesign = (skin) => ({ field: skin.primary, accent: skin.trim, border: '', centre: '', pattern: '', corner: '' });
-
-// Every carpet in the shop has its own finished pattern for the end screen
-const RICH = {
-  royal: ['teeth', 'lotus', 'lattice', 'fan'], everest: ['steps', 'sun', 'stars', 'gem'], dashain: ['petals', 'mandala', 'blossom', 'flower'],
-  phewa: ['beads', 'lotus', 'waves', 'flower'], dhaka: ['teeth', 'diamond', 'lattice', 'gem'], tihar: ['petals', 'sun', 'stars', 'fan'],
-};
-function richDesign(skin) {
-  const [border, centre, pattern, corner] = RICH[skin.id] || RICH.royal;
-  return { field: skin.primary, accent: skin.trim, border, centre, pattern, corner };
-}
 
 const DESIGN_IVORY = '#f6eeda';
 
@@ -4200,17 +4250,42 @@ function tileMaterial(colour) {
   return m;
 }
 
-// Hand-painted sign that hangs out over the pavement
-function bladeTexture([name, back]) {
-  const [c, ctx] = canvas(256, 128);
-  ctx.fillStyle = back;
-  ctx.fillRect(0, 0, 256, 128);
-  ctx.strokeStyle = 'rgba(255,246,226,0.8)';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(8, 8, 240, 112);
-  signText(ctx, name, 128, 66, 40, 220);
-  weather(ctx, 256, 128, 0.1, 0.3);
-  return mat(0xffffff, 0.8, { map: texture(c) });
+// Neon sign that hangs out over the pavement: glowing tubes on a dark board
+const NEON = ['#ff3d7f', '#27d3ff', '#ffa01f', '#a566ff', '#3dffa8'];
+function bladeTexture([name], i) {
+  const [c, ctx] = canvas(512, 256);
+  const colour = NEON[i % NEON.length];
+  const second = NEON[(i + 2) % NEON.length];
+  ctx.fillStyle = '#0d0b16';
+  ctx.fillRect(0, 0, 512, 256);
+  // A soft halo, the coloured glass, then a thin bright core
+  const tube = (colourOf, width, draw) => {
+    for (const [glow, line, look] of [[26, width, colourOf], [0, width, colourOf], [0, width * 0.3, '#ffffff']]) {
+      ctx.shadowColor = colourOf;
+      ctx.shadowBlur = glow;
+      ctx.lineWidth = line;
+      ctx.strokeStyle = look;
+      draw();
+    }
+    ctx.shadowBlur = 0;
+  };
+  tube(second, 11, () => {
+    ctx.beginPath();
+    ctx.roundRect(24, 24, 464, 208, 34);
+    ctx.stroke();
+  });
+  ctx.font = `bold ${Math.min(92, 760 / name.length + 18)}px ${DEVANAGARI}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = colour;
+  ctx.shadowBlur = 24;
+  ctx.fillStyle = colour;
+  ctx.fillText(name, 256, 134, 410);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = `#${new THREE.Color(colour).lerp(new THREE.Color('#ffffff'), 0.55).getHexString()}`;
+  ctx.fillText(name, 256, 134, 410);
+  // Unlit by the sun and brighter than paper, so the camera makes it glow
+  return new THREE.MeshBasicMaterial({ map: texture(c), color: new THREE.Color().setScalar(LIGHT ? 1.2 : 1.45) });
 }
 
 // How many of each style to build; enough that a whole street never runs out
@@ -4257,7 +4332,7 @@ function* makeBuildings() {
   };
   const blade = (y) => {
     const z = any([-3.2, 3.2]);
-    return [slab(1.3, 0.65, 0.09, any(signs), -3.75, y, z), slab(1.4, 0.05, 0.05, steel, -3.7, y + 0.38, z)];
+    return [slab(1.9, 0.95, 0.1, any(signs), -4.05, y, z), slab(2, 0.05, 0.05, steel, -4, y + 0.53, z)];
   };
   const rooftop = (h) => {
     const out = [];
@@ -4325,7 +4400,7 @@ function* makeBuildings() {
         parts.add(slab(0.75, 1.9, 2.7, wood, -3.35, y, 0), slab(1, 0.14, 3.1, wood, -3.4, y + 1, 0), slab(0.95, 0.12, 2.9, wood, -3.4, y - 1, 0));
         for (let k = 0; k < 9; k++) parts.add(slab(0.05, 1.5, 0.05, ledge, -3.75, y, -1.15 + k * 0.288));
       }
-      if (i % 2) parts.add(...blade(rand(3.3, 3.8)));
+      parts.add(...blade(rand(3.4, 3.9)));
       if (i % 4 === 1) for (let k = 0; k < 3; k++) parts.add(...flowerPot(-3.35, 0, -3.4 + k * 0.5));
       if (i % 4 === 2) parts.add(...laundry(-3.35, h * 0.66, -3.8, -0.9));
       g.add(bake(parts));
@@ -4844,7 +4919,9 @@ THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace(
 if (LIGHT) Object.assign(THREE.ShaderLib.physical, { vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader });
 
 // dusk: 0 for the daytime sky photo, 1 for the sunset one; grade: its colour and brightness
-const theme = (top, mid, horizon, sun, stars, dusk, ...grade) => ({
+// neon: how strongly the shop lights show on the wet road
+const theme = (neon, top, mid, horizon, sun, stars, dusk, ...grade) => ({
+  neon,
   dusk,
   grade: new THREE.Vector3(...grade),
   top: new THREE.Color(top),
@@ -4860,23 +4937,23 @@ const ZONE_LENGTH = 350;
 const ZONES = [
   {
     name: 'Kathmandu', nepali: 'काठमाडौं', fact: 'Temples, stupas and seven UNESCO monument zones', open: 0,
-    ...theme('#2f68a8', '#8db4d3', '#e9dcc8', '#fff0d6', 0, 0, 1.5, 1.5, 1.5),
+    ...theme(0.55, '#3d5590', '#e39a6a', '#f6b877', '#ffb765', 0, 0.85, 1.95, 1.4, 1.02),
   },
   {
     name: 'Patan', nepali: 'पाटन', fact: 'The city of fine arts', open: 0,
-    ...theme('#3f5284', '#c98f74', '#f0bd86', '#ffc27d', 0, 1, 1.9, 1.45, 1.2),
+    ...theme(1, '#1d1f4e', '#8d3f7c', '#cf5f7f', '#ff9a86', 0.5, 1, 1.0, 0.58, 1.0),
   },
   {
     name: 'Lumbini', nepali: 'लुम्बिनी', fact: 'Birthplace of Lord Buddha', open: 0.7,
-    ...theme('#4a7fb0', '#a9c4cf', '#f3dcb4', '#ffe6b8', 0, 0, 1.75, 1.55, 1.3),
+    ...theme(0.25, '#4a7fb0', '#e8c39a', '#ffd79a', '#ffd08a', 0, 0.35, 1.9, 1.5, 1.12),
   },
   {
     name: 'Pokhara', nepali: 'पोखरा', fact: 'Phewa Lake, below the Annapurnas', open: 0.7, lake: true,
-    ...theme('#17203f', '#4a4a75', '#b67f86', '#c9b4e0', 0.8, 1, 0.42, 0.42, 0.72),
+    ...theme(1, '#0f1638', '#3b3a78', '#7d5a9c', '#b9a6f0', 1, 1, 0.34, 0.34, 0.72),
   },
   {
     name: 'Sagarmatha', nepali: 'सगरमाथा', fact: 'Everest, the top of the world', open: 0.9, pines: true,
-    ...theme('#2a68a3', '#86b2cf', '#efd3cd', '#fff1e6', 0, 0, 1.5, 1.55, 1.65),
+    ...theme(0.15, '#3562a8', '#e0a9b4', '#ffcdb4', '#ffdcc0', 0, 0.3, 1.75, 1.5, 1.55),
   },
 ];
 
@@ -5026,6 +5103,9 @@ class GameWorld {
     if (LIGHT) this.runnerMat.map.anisotropy = this.streetMat.map.anisotropy = 6;
     this.scene.add(runner, street);
 
+    this._wetRoad(this.streetMat, 1);
+    this._wetRoad(this.runnerMat, 0.55);
+
     // Soft shade where the buildings meet the pavement
     const shade = document.createElement('canvas');
     shade.width = 64;
@@ -5058,6 +5138,54 @@ class GameWorld {
     this.lake.rotation.x = -Math.PI / 2;
     this.lake.position.set(-52, 0.05, -65);
     this.scene.add(...this.verges, this.lake);
+  }
+
+  // Rain has just passed: the ground mirrors the sky and the shop lights, most of all in the puddles
+  _wetRoad(material, amount) {
+    const sky = this.skyMat.uniforms;
+    this.wet ??= { uFlown: { value: 0 }, uNeon: { value: ZONES[0].neon } };
+    const wet = this.wet;
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, wet, { uWetTop: sky.uTop, uWetMid: sky.uMid, uWetHorizon: sky.uHorizon, uWetSun: sky.uSun, uWetSunDir: sky.uSunDir });
+      shader.vertexShader = `varying vec2 vGround;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGround = position.xy;');
+      shader.fragmentShader = `
+        varying vec2 vGround;
+        uniform float uFlown, uNeon;
+        uniform vec3 uWetTop, uWetMid, uWetHorizon, uWetSun, uWetSunDir;
+        float wetHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        float wetNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(wetHash(i), wetHash(i + vec2(1, 0)), f.x), mix(wetHash(i + vec2(0, 1)), wetHash(i + vec2(1, 1)), f.x), f.y);
+        }
+        ${shader.fragmentShader}`.replace('#include <opaque_fragment>', `{
+          vec2 at = vec2(vGround.x, vGround.y + uFlown);
+          float n = wetNoise(at * vec2(0.55, 0.28)) * 0.7 + wetNoise(at * 1.7) * 0.3;
+          float pool = smoothstep(0.52, 0.58, n);
+          float wetness = mix(0.3, 1.0, pool) * ${amount.toFixed(2)};
+          vec3 eye = normalize(vViewPosition);
+          vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          float graze = pow(1.0 - clamp(dot(eye, up), 0.0, 1.0), 2.5);
+          vec3 r = reflect(-eye, up);
+          vec3 away = (vec4(r, 0.0) * viewMatrix).xyz;
+          vec3 mirror = mix(mix(uWetHorizon, uWetMid, smoothstep(0.0, 0.25, away.y)), uWetTop, smoothstep(0.2, 0.7, away.y));
+          mirror += uWetSun * pow(max(0.0, dot(away, uWetSunDir)), 24.0) * 1.5;
+          // Each shop throws its own colour onto the road in front of it
+          float shop = floor(at.y / 10.0) + step(0.0, at.x) * 57.0;
+          float pickOne = wetHash(vec2(shop, 7.0));
+          vec3 lamp = pickOne < 0.25 ? vec3(1.0, 0.16, 0.42) : pickOne < 0.5 ? vec3(0.1, 0.75, 1.0) : pickOne < 0.75 ? vec3(1.0, 0.55, 0.12) : vec3(0.62, 0.25, 1.0);
+          float along = abs(fract(at.y / 10.0) - 0.5) * 2.0;
+          float ripple = 0.75 + 0.25 * sin(at.y * 9.0 + n * 14.0);
+          float spill = pow(1.0 - along, 2.0) * ripple * smoothstep(1.2, 6.2, abs(at.x)) * smoothstep(11.0, 6.0, abs(at.x));
+          outgoingLight *= 1.0 - 0.58 * wetness;
+          // Stones stand proud of the water, so the paving stays visible through the reflection
+          float stone = dot(diffuseColor.rgb, vec3(0.333));
+          outgoingLight = mix(outgoingLight, mirror * (0.45 + stone), clamp((0.1 + graze) * wetness * 0.6, 0.0, 0.5));
+          outgoingLight += lamp * spill * uNeon * (0.12 + 0.88 * pool) * wetness * (0.12 + 0.8 * graze);
+        }
+        #include <opaque_fragment>`);
+    };
+    material.customProgramCacheKey = () => `wet-${amount}`;
   }
 
   * _buildStreet() {
@@ -5834,6 +5962,8 @@ class GameWorld {
     u.uDusk.value += (Z.dusk - u.uDusk.value) * k;
     u.uGrade.value.lerp(Z.grade, k);
     u.uTime.value = t;
+    this.wet.uFlown.value = s.dist % 5000 + (s.menu ? (this.drift = (this.drift || 0) + moved) : 0);
+    this.wet.uNeon.value += (Z.neon - this.wet.uNeon.value) * k;
     if (s.zone !== this.zone) {
       this.zone = s.zone;
       this.reflectIn = 4;
@@ -6031,7 +6161,7 @@ const DUCK_Y = 0.42;
 const COMBO_STEP = 12; // combo points per multiplier level
 const MAX_MULT = 6;
 const COMBO_HOLD = 3.5; // seconds before an idle combo drops a level
-const REVIVE_COST = 50;
+const RESTART_AFTER = 6; // seconds on the end screen before a new run starts by itself
 const TRIES = 3; // crashes allowed before the run ends
 
 const POWERS = {
@@ -6111,13 +6241,13 @@ class CarpetRush {
     click('btn-retry', () => this.start());
     click('btn-menu', () => this.showMenu());
     click('btn-quit', () => this.showMenu());
-    click('btn-revive', () => this.revive());
+    // Touching the end screen means you are still reading it: stay
+    $('overlay-over').addEventListener('pointerdown', () => (this.stay = true));
     click('btn-pause', () => this.pause());
     click('btn-resume', () => this.resume());
     click('btn-shop', () => this.openShop());
     click('btn-close-shop', () => this._closeModals());
     click('menu-rank', () => this.openAwards());
-    click('go-rank', () => this.openAwards());
     click('btn-close-awards', () => this._closeModals());
     click('btn-mute', () => this._toggleMute());
     click('btn-lang', () => {
@@ -6185,6 +6315,7 @@ class CarpetRush {
 
   act(dir) {
     if (this.state !== 'playing' || this.countdown > 0) return;
+    this.steered = true;
     if (dir === 'left' || dir === 'right') {
       const lane = clamp(this.lane + (dir === 'left' ? -1 : 1), -1, 1);
       if (lane === this.lane) return;
@@ -6224,10 +6355,10 @@ class CarpetRush {
       grounded: true, duckLeft: 0, jumpBuffer: 0, safe: 0, stumble: 0,
       combo: 0, comboIdle: 0, coinStep: 0, countdown: 0,
       nextRow: 48, nextPower: 150, rows: 0, openLane: 0,
-      tries: TRIES, revived: false, counted: false, banked: 0, flown: 0, unlocked: [],
-      rivals: [], result: null, prize: 0, won: false,
+      tries: TRIES, steered: false, stay: false,
+      rivals: [], result: null,
       nextPinch: 0, nextBanter: 0, crashedInto: '',
-      letter: null, nextLetter: 60, spelled: false, crashLeft: 0, overFor: 0,
+      letter: null, nextLetter: 60, crashLeft: 0, overFor: 0,
     });
   }
 
@@ -6274,6 +6405,7 @@ class CarpetRush {
     this.result = this._standings();
     this.crashLeft = 0.9;
     this.world.shake = 1.1;
+    this._slam(t('Bigriyo!'));
     this.sound.hit();
     navigator.vibrate?.(80);
     this.world.burst(this.x, this.y, 0, 24, BRAND.crimsonHex, 8);
@@ -6286,25 +6418,15 @@ class CarpetRush {
     const p = this.progress;
     const metres = Math.floor(this.dist);
     const score = Math.floor(this.score);
-    if (!this.counted) p.runs++;
-    this.counted = true;
-    p.bank += this.runMomos - this.banked;
+    p.runs++;
     const place = this.result.findIndex((r) => r.you);
-    // A revived run can finish twice: pay only the improvement, and count one win
-    const prize = metres >= PRIZE_DISTANCE ? Math.max(this.prize, PRIZES[place]) : this.prize;
-    p.bank += prize - this.prize;
-    this.prize = prize;
-    if (place === 0 && metres >= PRIZE_DISTANCE && !this.won) {
-      this.won = true;
-      this._achieve('wins', 1);
-    }
-    this.banked = this.runMomos;
+    const prize = metres >= PRIZE_DISTANCE ? PRIZES[place] : 0;
+    p.bank += this.runMomos + prize;
+    if (place === 0 && metres >= PRIZE_DISTANCE) this._achieve('wins', 1);
     const isBest = score > p.best && score > 0;
     p.best = Math.max(p.best, score);
     p.bestDistance = Math.max(p.bestDistance, metres);
-    // A revived run ends twice, so only add the metres since last time
-    this._achieve('flown', metres - this.flown);
-    this.flown = metres;
+    this._achieve('flown', metres);
     this._achieve('score', score);
     // The end screen sums the run up, so clear anything still floating over it
     this.toasts = [];
@@ -6324,25 +6446,8 @@ class CarpetRush {
     $('go-new-best').hidden = !isBest;
     $('go-place').textContent = place === 0 ? t('You won the race!') : t('{place} place', { place: t(PLACES[place]) });
     $('go-line').textContent = t(line);
-    $('go-momos').textContent = prize ? t('+{n} and {prize} prize', { n: this.runMomos, prize }) : `+${num(this.runMomos)}`;
-    $('go-race').innerHTML = this.result
-      .map((r, i) => `<li class="${r.you ? 'you' : ''}"><span>${t(PLACES[i])}</span><b>${t(r.name)}</b>${t('{n} m', { n: Math.floor(r.dist) })}</li>`)
-      .join('');
-    $('btn-revive').hidden = this.revived || p.bank < REVIVE_COST;
-    $('btn-revive').textContent = t('Keep flying · 🥟 {n}', { n: REVIVE_COST });
-    this._renderRank($('go-rank'));
-    this._renderUnlocked();
-    this._renderCarpet();
-    this._renderJourney();
-  }
-
-  revive() {
-    if (this.state !== 'over' || this.revived || this.progress.bank < REVIVE_COST) return;
-    this.progress.bank -= REVIVE_COST;
-    saveProgress(this.progress);
-    this.revived = true;
-    this.tries = 1;
-    this._respawn();
+    $('go-momos').textContent = `+${num(this.runMomos + prize)}`;
+    $('go-dist').textContent = t('{n} m', { n: Math.floor(this.dist) });
   }
 
   // Carry on from where the carpet crashed, with the road ahead cleared
@@ -6450,7 +6555,6 @@ class CarpetRush {
       if (p.letters === WORD.length) {
         p.letters = 0;
         p.bank += WORD_REWARD;
-        this.spelled = true;
         this.toasts.push({ icon: '🏆', title: t('You spelled PRESTIGE!'), note: `+${num(WORD_REWARD)} 🥟` });
         this._achieve('word', 1);
         this._nextToast();
@@ -6537,7 +6641,7 @@ class CarpetRush {
     if (zone !== this.zone) {
       this.zone = zone;
       const place = ZONES[zone % ZONES.length];
-      this._hint(t('Welcome to {place}', { place: t(place.name) }), 3400, t(place.fact));
+      this._placeCard(place);
       this._achieve('places', 1);
       this.sound.achievement();
     }
@@ -6716,7 +6820,6 @@ class CarpetRush {
   _achieve(kind, amount) {
     const earned = trackAchievement(this.progress, kind, amount);
     if (!earned.length) return;
-    this.unlocked.push(...earned);
     if (this.state !== 'over') {
       for (const a of earned) {
         this.toasts.push({ icon: a.icon, title: `${t(a.name)}: ${WORD.slice(0, a.tier)}`, note: t('Letter {a} of {b} · +{n} 🥟', { a: a.tier, b: WORD.length, n: a.reward }) });
@@ -6755,6 +6858,7 @@ class CarpetRush {
 
   _show(id) {
     for (const el of ['hud', 'overlay-menu', 'overlay-pause', 'overlay-over']) $(el).hidden = el !== id;
+    if (id !== 'hud') $('place').hidden = $('slam').hidden = true;
     $('btn-pause').hidden = id !== 'hud';
   }
 
@@ -6795,6 +6899,25 @@ class CarpetRush {
     el.hidden = false;
     clearTimeout(this.hintTimer);
     this.hintTimer = setTimeout(() => (el.hidden = true), ms);
+  }
+
+  // One huge word across the screen
+  _slam(text) {
+    const el = $('slam');
+    el.firstElementChild.textContent = text;
+    el.hidden = false;
+    clearTimeout(this.slamTimer);
+    this.slamTimer = setTimeout(() => (el.hidden = true), 1000);
+  }
+
+  // The name of the place in the corner as you arrive, like a film title
+  _placeCard(place) {
+    const el = $('place');
+    el.querySelector('b').textContent = t(place.name);
+    el.querySelector('span').textContent = t(place.fact);
+    el.hidden = false;
+    clearTimeout(this.placeTimer);
+    this.placeTimer = setTimeout(() => (el.hidden = true), 3800);
   }
 
   _popup(text, cls) {
@@ -6916,40 +7039,6 @@ class CarpetRush {
       <span class="m-bar"><i style="width:${r.pct}%"></i></span></span><span class="rank-link">${t('Achievements ›')}</span>`;
   }
 
-  _renderJourney() {
-    const reached = Math.floor(this.dist / ZONE_LENGTH);
-    const seen = [...new Set(ZONES.slice(0, reached + 1).map((z) => t(z.name)))];
-    const next = ZONES[(reached + 1) % ZONES.length];
-    $('go-trip').textContent = t('Your journey: {places}', { places: seen.join(' → ') });
-    $('go-next').textContent = t('Next stop: {place}, {m} m away', {
-      place: t(next.name),
-      m: Math.ceil((reached + 1) * ZONE_LENGTH - this.dist),
-    });
-  }
-
-  // The end screen shows off the carpet you flew, finished in full
-  _renderCarpet() {
-    const canvas = $('go-carpet');
-    const skin = getSkin(this.progress.skin);
-    paintCarpet(canvas.getContext('2d'), canvas.width, canvas.height, richDesign(skin), this.world.logo);
-    canvas.setAttribute('aria-label', t(skin.name));
-    $('go-design').textContent = t(skin.name);
-    $('go-design-note').textContent = t('Your carpet');
-    const n = this.spelled ? WORD.length : this.progress.letters;
-    $('go-word').innerHTML = wordHtml(n);
-    $('go-word').setAttribute('aria-label', `${n} of ${WORD.length} letters of PRESTIGE collected`);
-  }
-
-  _renderUnlocked() {
-    const el = $('go-unlocked');
-    const shown = this.unlocked.slice(-2).reverse();
-    const more = this.unlocked.length - shown.length;
-    el.hidden = !shown.length;
-    el.innerHTML =
-      shown.map((a) => `<span class="chip">${a.icon} ${t(a.name)} <span class="word">${wordHtml(a.tier)}</span></span>`).join('') +
-      (more ? `<span class="chip">${t('+{n} more', { n: more })}</span>` : '');
-  }
-
   openAwards() {
     const p = this.progress;
     $('awards-level').textContent = `${num(getRank(p).level)} / ${num(MAX_LEVEL)}`;
@@ -7058,6 +7147,12 @@ class CarpetRush {
       }
     } else if (this.state === 'over') {
       this.overFor += dt;
+      // Straight back to the start for the next go, unless nobody is there or they are reading
+      const wait = this.steered && !this.stay && MODALS.every((id) => $(id).hidden);
+      const left = Math.ceil(RESTART_AFTER - this.overFor);
+      const label = wait && left > 0 ? `${t('Play again')} · ${num(left)}` : t('Play again');
+      if ($('btn-retry').textContent !== label) $('btn-retry').textContent = label;
+      if (wait && left <= 0) this.start();
     }
 
     // Ten score updates a second read just as well, and leave phones more time to draw

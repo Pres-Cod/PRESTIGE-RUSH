@@ -8,29 +8,29 @@
   <meta name="description" content="A 3D endless runner game in which a rider steers a flying carpet down a three-lane Kathmandu street. Players change lanes, jump rolled rugs, duck under marigold gates, dodge trucks, race two rivals, pass through Kathmandu, Patan, Lumbini, Pokhara and Sagarmatha, collect momos, grab power-ups, complete missions and buy new carpets. Realistic brick, cobblestone and mountain scenery with Prestige Flooring branding. Similar to Subway Surfers or Temple Run." />
   <link rel="icon" type="image/png" href="./assets/prestige-logo.png" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="stylesheet" href="./styles.css?v=7edb43c24a" />
+  <link rel="stylesheet" href="./styles.css?v=8e56e55a9a" />
   <script type="importmap">{
   "imports": {
     "three": "./vendor/three.module.min.js",
-    "./js/animals.js": "./js/animals.js?v=7edb43c24a",
-    "./js/art.js": "./js/art.js?v=7edb43c24a",
-    "./js/audio.js": "./js/audio.js?v=7edb43c24a",
-    "./js/buildings.js": "./js/buildings.js?v=7edb43c24a",
-    "./js/design.js": "./js/design.js?v=7edb43c24a",
-    "./js/device.js": "./js/device.js?v=7edb43c24a",
-    "./js/game.js?v=7edb43c24a": "./js/game.js?v=7edb43c24a",
-    "./js/i18n.js": "./js/i18n.js?v=7edb43c24a",
-    "./js/lens.js": "./js/lens.js?v=7edb43c24a",
-    "./js/nepal.js": "./js/nepal.js?v=7edb43c24a",
-    "./js/obstacles.js": "./js/obstacles.js?v=7edb43c24a",
-    "./js/people.js": "./js/people.js?v=7edb43c24a",
-    "./js/photos.js": "./js/photos.js?v=7edb43c24a",
-    "./js/progress.js": "./js/progress.js?v=7edb43c24a",
-    "./js/rivals.js": "./js/rivals.js?v=7edb43c24a",
-    "./js/roadside.js": "./js/roadside.js?v=7edb43c24a",
-    "./js/scans.js": "./js/scans.js?v=7edb43c24a",
-    "./js/scene.js": "./js/scene.js?v=7edb43c24a",
-    "./js/textures.js": "./js/textures.js?v=7edb43c24a"
+    "./js/animals.js": "./js/animals.js?v=8e56e55a9a",
+    "./js/art.js": "./js/art.js?v=8e56e55a9a",
+    "./js/audio.js": "./js/audio.js?v=8e56e55a9a",
+    "./js/buildings.js": "./js/buildings.js?v=8e56e55a9a",
+    "./js/design.js": "./js/design.js?v=8e56e55a9a",
+    "./js/device.js": "./js/device.js?v=8e56e55a9a",
+    "./js/game.js?v=8e56e55a9a": "./js/game.js?v=8e56e55a9a",
+    "./js/i18n.js": "./js/i18n.js?v=8e56e55a9a",
+    "./js/lens.js": "./js/lens.js?v=8e56e55a9a",
+    "./js/nepal.js": "./js/nepal.js?v=8e56e55a9a",
+    "./js/obstacles.js": "./js/obstacles.js?v=8e56e55a9a",
+    "./js/people.js": "./js/people.js?v=8e56e55a9a",
+    "./js/photos.js": "./js/photos.js?v=8e56e55a9a",
+    "./js/progress.js": "./js/progress.js?v=8e56e55a9a",
+    "./js/rivals.js": "./js/rivals.js?v=8e56e55a9a",
+    "./js/roadside.js": "./js/roadside.js?v=8e56e55a9a",
+    "./js/scans.js": "./js/scans.js?v=8e56e55a9a",
+    "./js/scene.js": "./js/scene.js?v=8e56e55a9a",
+    "./js/textures.js": "./js/textures.js?v=8e56e55a9a"
   }
 }</script>
 </head>
@@ -145,6 +145,8 @@
     </div>
     <ol id="hud-race" class="race" aria-label="Race positions"></ol>
     <div id="shout" class="shout" aria-hidden="true" hidden></div>
+    <div id="slam" class="slam" aria-hidden="true" hidden><b></b></div>
+    <div id="place" class="place" role="status" hidden><b></b><span></span></div>
     <div id="hint" class="hint" role="status" hidden></div>
 
     <div id="toast" class="toast" role="status" hidden>
@@ -185,29 +187,12 @@
       <div class="card">
         <div class="go-brand">
           <img id="go-logo" alt="Prestige Flooring" draggable="false" />
-          <div class="go-tag">Wall-to-wall excellence</div>
         </div>
         <h2 id="go-place"></h2>
         <div id="go-line" class="go-line"></div>
-        <div class="go-main">
-          <figure>
-            <canvas id="go-carpet" width="480" height="640" role="img"></canvas>
-            <figcaption><b id="go-design"></b><span id="go-design-note"></span></figcaption>
-          </figure>
-          <div class="go-side">
-            <div id="go-score" class="go-score">0</div>
-        <div class="stats"><span id="go-new-best" class="new-best" data-t="New best">New best</span><span><span data-t="Best">Best</span> <b id="go-best">0</b></span><span>🥟 <b id="go-momos">+0</b></span></div>
-            <div id="go-word" class="word big" role="img"></div>
-          </div>
-        </div>
-        <ol id="go-race" class="tiles" aria-label="Race result"></ol>
-        <div class="trip">
-          <img src="./assets/visit-nepal.png" alt="Visit Nepal" draggable="false" />
-          <div><b id="go-trip"></b><span id="go-next"></span></div>
-        </div>
-        <div id="go-unlocked" class="chips" aria-label="Achievements earned this run" hidden></div>
-        <button id="go-rank" class="rank" type="button"></button>
-        <button id="btn-revive" class="gold-btn" type="button"></button>
+        <div id="go-score" class="go-score">0</div>
+        <span id="go-new-best" class="new-best" data-t="New best">New best</span>
+        <div class="stats"><b id="go-dist"></b><span>🥟 <b id="go-momos">+0</b></span><span><span data-t="Best">Best</span> <b id="go-best">0</b></span></div>
         <div class="btn-row">
           <button id="btn-menu" class="ghost-btn" type="button" data-t="Menu">Menu</button>
           <button id="btn-retry" class="play-btn" type="button" data-t="Play again">Play again</button>
@@ -271,6 +256,6 @@
       setTimeout(failed, 120000);
     })();
   </script>
-  <script type="module" src="./js/game.js?v=7edb43c24a"></script>
+  <script type="module" src="./js/game.js?v=8e56e55a9a"></script>
 </body>
 </html>

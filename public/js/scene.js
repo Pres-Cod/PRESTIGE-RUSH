@@ -50,7 +50,9 @@ THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace(
 if (LIGHT) Object.assign(THREE.ShaderLib.physical, { vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader });
 
 // dusk: 0 for the daytime sky photo, 1 for the sunset one; grade: its colour and brightness
-const theme = (top, mid, horizon, sun, stars, dusk, ...grade) => ({
+// neon: how strongly the shop lights show on the wet road
+const theme = (neon, top, mid, horizon, sun, stars, dusk, ...grade) => ({
+  neon,
   dusk,
   grade: new THREE.Vector3(...grade),
   top: new THREE.Color(top),
@@ -66,23 +68,23 @@ export const ZONE_LENGTH = 350;
 export const ZONES = [
   {
     name: 'Kathmandu', nepali: 'काठमाडौं', fact: 'Temples, stupas and seven UNESCO monument zones', open: 0,
-    ...theme('#2f68a8', '#8db4d3', '#e9dcc8', '#fff0d6', 0, 0, 1.5, 1.5, 1.5),
+    ...theme(0.55, '#3d5590', '#e39a6a', '#f6b877', '#ffb765', 0, 0.85, 1.95, 1.4, 1.02),
   },
   {
     name: 'Patan', nepali: 'पाटन', fact: 'The city of fine arts', open: 0,
-    ...theme('#3f5284', '#c98f74', '#f0bd86', '#ffc27d', 0, 1, 1.9, 1.45, 1.2),
+    ...theme(1, '#1d1f4e', '#8d3f7c', '#cf5f7f', '#ff9a86', 0.5, 1, 1.0, 0.58, 1.0),
   },
   {
     name: 'Lumbini', nepali: 'लुम्बिनी', fact: 'Birthplace of Lord Buddha', open: 0.7,
-    ...theme('#4a7fb0', '#a9c4cf', '#f3dcb4', '#ffe6b8', 0, 0, 1.75, 1.55, 1.3),
+    ...theme(0.25, '#4a7fb0', '#e8c39a', '#ffd79a', '#ffd08a', 0, 0.35, 1.9, 1.5, 1.12),
   },
   {
     name: 'Pokhara', nepali: 'पोखरा', fact: 'Phewa Lake, below the Annapurnas', open: 0.7, lake: true,
-    ...theme('#17203f', '#4a4a75', '#b67f86', '#c9b4e0', 0.8, 1, 0.42, 0.42, 0.72),
+    ...theme(1, '#0f1638', '#3b3a78', '#7d5a9c', '#b9a6f0', 1, 1, 0.34, 0.34, 0.72),
   },
   {
     name: 'Sagarmatha', nepali: 'सगरमाथा', fact: 'Everest, the top of the world', open: 0.9, pines: true,
-    ...theme('#2a68a3', '#86b2cf', '#efd3cd', '#fff1e6', 0, 0, 1.5, 1.55, 1.65),
+    ...theme(0.15, '#3562a8', '#e0a9b4', '#ffcdb4', '#ffdcc0', 0, 0.3, 1.75, 1.5, 1.55),
   },
 ];
 
@@ -232,6 +234,9 @@ export class GameWorld {
     if (LIGHT) this.runnerMat.map.anisotropy = this.streetMat.map.anisotropy = 6;
     this.scene.add(runner, street);
 
+    this._wetRoad(this.streetMat, 1);
+    this._wetRoad(this.runnerMat, 0.55);
+
     // Soft shade where the buildings meet the pavement
     const shade = document.createElement('canvas');
     shade.width = 64;
@@ -264,6 +269,54 @@ export class GameWorld {
     this.lake.rotation.x = -Math.PI / 2;
     this.lake.position.set(-52, 0.05, -65);
     this.scene.add(...this.verges, this.lake);
+  }
+
+  // Rain has just passed: the ground mirrors the sky and the shop lights, most of all in the puddles
+  _wetRoad(material, amount) {
+    const sky = this.skyMat.uniforms;
+    this.wet ??= { uFlown: { value: 0 }, uNeon: { value: ZONES[0].neon } };
+    const wet = this.wet;
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, wet, { uWetTop: sky.uTop, uWetMid: sky.uMid, uWetHorizon: sky.uHorizon, uWetSun: sky.uSun, uWetSunDir: sky.uSunDir });
+      shader.vertexShader = `varying vec2 vGround;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGround = position.xy;');
+      shader.fragmentShader = `
+        varying vec2 vGround;
+        uniform float uFlown, uNeon;
+        uniform vec3 uWetTop, uWetMid, uWetHorizon, uWetSun, uWetSunDir;
+        float wetHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        float wetNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(wetHash(i), wetHash(i + vec2(1, 0)), f.x), mix(wetHash(i + vec2(0, 1)), wetHash(i + vec2(1, 1)), f.x), f.y);
+        }
+        ${shader.fragmentShader}`.replace('#include <opaque_fragment>', `{
+          vec2 at = vec2(vGround.x, vGround.y + uFlown);
+          float n = wetNoise(at * vec2(0.55, 0.28)) * 0.7 + wetNoise(at * 1.7) * 0.3;
+          float pool = smoothstep(0.52, 0.58, n);
+          float wetness = mix(0.3, 1.0, pool) * ${amount.toFixed(2)};
+          vec3 eye = normalize(vViewPosition);
+          vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          float graze = pow(1.0 - clamp(dot(eye, up), 0.0, 1.0), 2.5);
+          vec3 r = reflect(-eye, up);
+          vec3 away = (vec4(r, 0.0) * viewMatrix).xyz;
+          vec3 mirror = mix(mix(uWetHorizon, uWetMid, smoothstep(0.0, 0.25, away.y)), uWetTop, smoothstep(0.2, 0.7, away.y));
+          mirror += uWetSun * pow(max(0.0, dot(away, uWetSunDir)), 24.0) * 1.5;
+          // Each shop throws its own colour onto the road in front of it
+          float shop = floor(at.y / 10.0) + step(0.0, at.x) * 57.0;
+          float pickOne = wetHash(vec2(shop, 7.0));
+          vec3 lamp = pickOne < 0.25 ? vec3(1.0, 0.16, 0.42) : pickOne < 0.5 ? vec3(0.1, 0.75, 1.0) : pickOne < 0.75 ? vec3(1.0, 0.55, 0.12) : vec3(0.62, 0.25, 1.0);
+          float along = abs(fract(at.y / 10.0) - 0.5) * 2.0;
+          float ripple = 0.75 + 0.25 * sin(at.y * 9.0 + n * 14.0);
+          float spill = pow(1.0 - along, 2.0) * ripple * smoothstep(1.2, 6.2, abs(at.x)) * smoothstep(11.0, 6.0, abs(at.x));
+          outgoingLight *= 1.0 - 0.58 * wetness;
+          // Stones stand proud of the water, so the paving stays visible through the reflection
+          float stone = dot(diffuseColor.rgb, vec3(0.333));
+          outgoingLight = mix(outgoingLight, mirror * (0.45 + stone), clamp((0.1 + graze) * wetness * 0.6, 0.0, 0.5));
+          outgoingLight += lamp * spill * uNeon * (0.12 + 0.88 * pool) * wetness * (0.12 + 0.8 * graze);
+        }
+        #include <opaque_fragment>`);
+    };
+    material.customProgramCacheKey = () => `wet-${amount}`;
   }
 
   * _buildStreet() {
@@ -1040,6 +1093,8 @@ export class GameWorld {
     u.uDusk.value += (Z.dusk - u.uDusk.value) * k;
     u.uGrade.value.lerp(Z.grade, k);
     u.uTime.value = t;
+    this.wet.uFlown.value = s.dist % 5000 + (s.menu ? (this.drift = (this.drift || 0) + moved) : 0);
+    this.wet.uNeon.value += (Z.neon - this.wet.uNeon.value) * k;
     if (s.zone !== this.zone) {
       this.zone = s.zone;
       this.reflectIn = 4;

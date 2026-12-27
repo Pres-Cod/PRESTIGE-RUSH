@@ -19,7 +19,7 @@ html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #8db4d3;
+  background: #1d1f4e;
   color: var(--ivory);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   user-select: none;
@@ -214,11 +214,6 @@ b { font-variant-numeric: tabular-nums; }
 .stats { display: flex; justify-content: center; align-items: center; gap: 20px; font-size: 15px; color: var(--soft); }
 .stats b { color: #fff; }
 .new-best { padding: 3px 10px; border-radius: 6px; background: var(--gold); color: #201703; font-weight: 700; }
-.tiles { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.tiles li { padding: 9px 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); font-size: 12px; color: var(--soft); }
-.tiles li span { display: block; }
-.tiles b { display: block; font-size: 18px; color: #fff; }
-.tiles .you { background: rgba(232, 184, 75, 0.2); outline: 1.5px solid var(--gold); }
 
 .missions { list-style: none; margin: 0; padding: 4px 14px; border-radius: 14px; background: var(--glass); text-align: left; }
 .missions li { display: flex; align-items: center; gap: 11px; padding: 8px 0; }
@@ -246,10 +241,6 @@ b { font-variant-numeric: tabular-nums; }
 .word i.on { background: var(--ivory); color: var(--navy); }
 .word i.on:nth-child(6) { color: var(--crimson); }
 .hud .word { display: flex; margin-top: 10px; }
-.chip .word { margin-left: 4px; vertical-align: middle; }
-.chip .word i { width: 11px; height: 14px; font-size: 9px; }
-.word.big { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%; }
-.word.big i { width: auto; height: 26px; font-size: 16px; }
 .pop-word { padding: 2px 12px; border-radius: 8px; background: var(--ivory); color: var(--navy); font: 700 26px Georgia, "Times New Roman", serif; letter-spacing: 3px; text-shadow: none; }
 
 /* Rank and achievements */
@@ -259,8 +250,6 @@ b { font-variant-numeric: tabular-nums; }
 .rank-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 14px; }
 .rank-top span { font-size: 12px; color: var(--soft); }
 .rank-link { font-size: 13px; color: var(--gold); white-space: nowrap; }
-.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.chip { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; font-weight: 600; }
 .awards { grid-template-rows: auto minmax(0, 1fr); max-height: calc(100dvh - 32px); }
 .awards h2 { font-size: 22px; }
 .awards .bank { white-space: nowrap; }
@@ -284,22 +273,7 @@ b { font-variant-numeric: tabular-nums; }
   transform: scaleY(-1);
 }
 .go-brand img { display: block; width: min(230px, 62%); margin: 0 auto; }
-.go-tag { margin-top: 8px; color: var(--navy); font-size: 13px; font-weight: 700; }
 
-.go-main { display: grid; grid-template-columns: 138px 1fr; gap: 14px; align-items: center; }
-.go-main figure { margin: 0; }
-#go-carpet { display: block; width: 100%; border-radius: 2px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); }
-.go-main figcaption { margin-top: 8px; font-size: 12px; color: var(--soft); }
-.go-main figcaption b { display: block; font-size: 14px; color: #fff; }
-.go-side { display: grid; gap: 12px; min-width: 0; }
-.go-side .go-score { font-size: 42px; }
-.go-side .stats { flex-wrap: wrap; gap: 6px 14px; }
-
-/* Journey summary */
-.trip { display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); text-align: left; }
-.trip img { width: 56px; height: 56px; border-radius: 7px; background: #fff; }
-.trip b, .trip span { display: block; font-size: 13px; }
-.trip span { margin-top: 2px; color: var(--soft); }
 .hint small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; }
 .menu-sub { margin: 8px 0 0; font-size: 17px; font-weight: 600; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8); }
 .lang { font-size: 16px; font-weight: 700; }
@@ -323,18 +297,12 @@ b { font-variant-numeric: tabular-nums; }
   .menu .brand-logo { width: 38vw; }
   .go-brand img { width: 44%; }
 }
-@media (max-height: 900px) {
-  .branded .chips, .go-tag { display: none; }
-  .go-main { grid-template-columns: 116px 1fr; }
-}
 
 /* The end screen's buttons stay in reach while the rest scrolls */
 .branded .btn-row { position: sticky; bottom: -16px; margin: 0 -22px; padding: 10px 22px 20px; background: #18233e; }
 @media (max-height: 760px) {
-  .go-tag { display: none; }
   .go-brand { padding-block: 10px 8px; }
   .go-brand img { width: 150px; }
-  .go-main { grid-template-columns: 112px 1fr; }
 }
 
 /* Phones held sideways */
@@ -366,7 +334,7 @@ b { font-variant-numeric: tabular-nums; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: linear-gradient(#2f5f98, #8db4d3 55%, #e9c9a0);
+  background: linear-gradient(#231d4f, #8d3f7c 45%, #f6865f 78%, #ffc37a);
   touch-action: manipulation;
   transition: opacity 0.4s;
 }
@@ -394,3 +362,111 @@ b { font-variant-numeric: tabular-nums; }
 .ld-bottom p { margin: 0 0 12px; min-height: 44px; display: grid; place-items: center; font-size: 16px; line-height: 1.35; }
 .ld-road { height: 16px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .ld-road i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--crimson) 0 14px, var(--gold) 14px 17px); transform: scaleX(0.04); transform-origin: left; transition: transform 0.35s; }
+
+/* Street style: heavy condensed capitals, ink outlines, hard edges and a sunset behind the menus */
+:root { --poster: "Avenir Next Condensed", Impact, "Roboto Condensed", sans-serif-condensed, "Arial Narrow", sans-serif; --ink: #0b0a12; --hot: #ff3d7f; }
+.menu h1, .card h2, .ld-top h2, .play-btn, .gold-btn, .ghost-btn, .slam, .place b, .hud-score, .mult, .pop, .hint { font-family: var(--poster); font-weight: 900; text-transform: uppercase; }
+.menu {
+  background:
+    linear-gradient(rgba(29, 31, 78, 0.55), rgba(141, 63, 124, 0.12) 34%, transparent 55%, rgba(11, 10, 18, 0.85));
+}
+.menu h1 {
+  display: inline-block;
+  margin-top: 16px;
+  font-size: clamp(58px, 17vw, 104px);
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+  font-style: italic;
+  color: #fff;
+  -webkit-text-stroke: 10px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 5px 6px 0 var(--hot);
+  transform: rotate(-4deg);
+}
+.menu-sub { font-weight: 700; margin-top: 16px; }
+.missions, .rank, .card, .race, .toast, .hint, .icon-btn, .play-btn, .gold-btn, .ghost-btn, .brand-logo { border-radius: 5px; }
+.menu .missions, .menu .rank { background: rgba(11, 10, 18, 0.78); border: 0; border-left: 5px solid var(--hot); }
+.menu .rank { border-left-color: var(--gold); }
+.play-btn, .gold-btn, .ghost-btn { font-size: 23px; letter-spacing: 0.02em; }
+.play-btn { background: var(--crimson); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+.play-btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+.gold-btn { border: 3px solid var(--ink); }
+.ghost-btn { background: rgba(11, 10, 18, 0.78); border: 3px solid rgba(255, 255, 255, 0.85); }
+.card h2 { font-size: 34px; line-height: 1; }
+.branded { background: linear-gradient(rgba(29, 31, 78, 0.8), rgba(141, 63, 124, 0.62) 55%, rgba(246, 134, 95, 0.55)); }
+.branded .card { border: 3px solid var(--ink); background: rgba(17, 18, 40, 0.97); }
+.branded .btn-row { background: #111228; }
+#go-place { font-size: 42px; font-style: italic; color: var(--gold); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+
+/* In play the numbers sit straight on the picture, outlined so they read over anything */
+.hud { padding: 2px 4px; background: none; }
+.hud-score { font-size: 50px; }
+.hud-score, .hud-sub, .mult, .pop { -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.hud-sub { font-size: 18px; font-weight: 800; }
+.mult { font-size: 28px; }
+.combo-bar { height: 9px; border-radius: 0; border: 2px solid var(--ink); background: rgba(11, 10, 18, 0.6); }
+.race { background: rgba(11, 10, 18, 0.6); }
+.pop { font-size: 27px; font-style: italic; text-shadow: none; }
+.pop-word { -webkit-text-stroke: 0; font-style: normal; }
+.hint { font-size: 22px; background: rgba(11, 10, 18, 0.8); border: 0; border-bottom: 4px solid var(--hot); }
+.hint small { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-transform: none; }
+
+.slam {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(transparent 20%, rgba(60, 0, 14, 0.75));
+  pointer-events: none;
+}
+.slam b { padding: 6px 30px; font-size: clamp(64px, 20vw, 170px); font-style: italic; line-height: 1; color: #ff3a4c; -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; animation: slam 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes slam { from { transform: scale(2.4) rotate(-12deg); opacity: 0; } to { transform: rotate(-5deg); } }
+
+.place { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + 76px); z-index: 11; max-width: 80vw; text-align: right; pointer-events: none; animation: arrive 0.5s ease-out both; }
+.place b { display: block; font-size: clamp(44px, 12vw, 80px); font-style: italic; line-height: 0.95; -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; }
+.place span { font-size: 16px; font-weight: 700; color: #ffd27a; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+@keyframes arrive { from { transform: translateX(60px); opacity: 0; } }
+
+:lang(ne) :is(.menu h1, .card h2, .play-btn, .gold-btn, .ghost-btn, .slam, .place b, .pop, .hint) { font-family: "Kohinoor Devanagari", "Noto Sans Devanagari", Mangal, sans-serif; font-style: normal; letter-spacing: 0; line-height: 1.25; }
+@media (max-height: 520px) {
+  .menu h1 { margin-top: 4px; font-size: 44px; }
+  .play-btn, .gold-btn, .ghost-btn { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .slam b, .place { animation: none; } }
+
+.hud .word i { background: rgba(11, 10, 18, 0.72); color: rgba(255, 255, 255, 0.6); }
+.hud .word i.on { background: var(--ivory); color: var(--navy); }
+.hud .word i.on:nth-child(6) { color: var(--crimson); }
+
+/* Phones: keep the numbers small and out of the way of the road */
+@media (max-width: 600px), (max-height: 520px) {
+  .hud { padding: 0; }
+  .hud-main { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 8px; }
+  .hud-score { font-size: 29px; }
+  .hud-score, .hud-sub, .mult { -webkit-text-stroke-width: 3.5px; }
+  .hud-tries { order: 1; margin: 0; font-size: 10px; letter-spacing: 0; }
+  .hud-sub { order: 2; grid-column: 1 / -1; gap: 9px; margin-top: 1px; font-size: 13px; }
+  .combo { gap: 6px; margin-top: 2px; }
+  .mult { min-width: 0; font-size: 17px; }
+  .combo-bar { width: 62px; height: 7px; }
+  .hud .word { gap: 1px; margin-top: 4px; }
+  .hud .word i { width: 11px; height: 13px; border-radius: 2px; font-size: 9px; }
+  .powers { gap: 5px; margin-top: 6px; }
+  .power { width: 34px; height: 34px; font-size: 15px; }
+  .corner { gap: 6px; }
+  .icon-btn { width: 40px; height: 40px; }
+  .race { top: calc(max(14px, env(safe-area-inset-top)) + 46px); width: 108px; padding: 3px 7px; font-size: 11px; }
+  .race li { gap: 5px; padding: 1px 0; }
+  .hint { font-size: 18px; padding: 8px 16px; }
+  .place b { font-size: 38px; -webkit-text-stroke-width: 6px; }
+  .place span { font-size: 14px; }
+}
+
+/* The end screen: the result, one joke and what to do next */
+.branded .card { gap: 14px; padding-bottom: 20px; }
+.branded .go-line { font-size: 17px; }
+.branded .go-score { font-size: 76px; font-family: var(--poster); font-weight: 900; }
+.branded .stats { font-size: 18px; }
+.new-best { justify-self: center; }
+.branded .btn-row { position: static; margin: 6px 0 0; padding: 0; background: none; }

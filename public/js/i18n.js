@@ -17,8 +17,7 @@ const NEPALI = {
   'Phewa Lake, below the Annapurnas': 'अन्नपूर्णको काखमा फेवाताल',
   'Everest, the top of the world': 'संसारको सर्वोच्च शिखर',
   'Welcome to {place}': '{place}मा स्वागत छ',
-  'Your journey: {places}': 'तपाईंको यात्रा: {places}',
-  'Next stop: {place}, {m} m away': 'अर्को गन्तव्य: {place}, {m} मि. टाढा',
+
   // Playing
   You: 'तपाईं', Maya: 'माया', Raju: 'राजु', out: 'बाहिर', '{n} m': '{n} मि.', 'Go!': 'जाऔं!',
   'Swipe or use ← → to change lanes': 'लेन बदल्न स्वाइप गर्नुहोस् वा ← → थिच्नुहोस्',
@@ -36,8 +35,7 @@ const NEPALI = {
   'You won the race!': 'तपाईंले दौड जित्नुभयो!', '{place} place': '{place} स्थान', '1st': 'पहिलो', '2nd': 'दोस्रो', '3rd': 'तेस्रो',
   'New personal best. Dami!': 'नयाँ व्यक्तिगत कीर्तिमान। दामी!', 'Ek choti feri!': 'एक चोटि फेरि!', 'So close, dai!': 'झन्डै पुगेको थियो!',
   'Chiya break, then rematch.': 'चिया खाऔं, अनि फेरि दौडौं।', 'One more run?': 'अझै एक उडान?',
-  '+{n} and {prize} prize': '+{n} र पुरस्कार {prize}', 'Keep flying · 🥟 {n}': 'उडान जारी · 🥟 {n}',
-  '+{n} more': 'थप {n}',
+
   'Next letter {c} · +{n} 🥟': 'अर्को अक्षर {c} · +{n} 🥟', 'PRESTIGE complete': 'PRESTIGE पूरा',
   // Ranks
   '{n} to {rank}': '{rank} हुन {n} बाँकी', 'Top rank': 'सर्वोच्च दर्जा',
@@ -56,6 +54,7 @@ const NEPALI = {
   'High Flyer': 'उच्च उडान', 'Wall to Wall': 'भित्तादेखि भित्ता', 'Momo Lover': 'मम प्रेमी', 'Rug Hopper': 'गलैंचा उफ्रने', 'Marigold Bow': 'सयपत्री नमन',
   'Khatra Player': 'खत्रा खेलाडी', 'Combo Weaver': 'कम्बो बुनकर', 'Chiya Power': 'चियाको शक्ति', 'Power Shopper': 'पावर सङ्कलक',
   'Trusted Installer': 'भरपर्दो कालिगड', 'Nepal Explorer': 'नेपाल यात्री',
+  'Bigriyo!': 'बिग्रियो!',
   // Jokes
   'You caught {n} momos while waiting!': 'पर्खँदा तपाईंले {n} मम समात्नुभयो!',
   'Moo? This is my road.': 'म्बाँ? यो मेरो बाटो हो।',
@@ -75,7 +74,7 @@ const NEPALI = {
   'Good carpet. Bad parking.': 'कार्पेट राम्रो। पार्किङ नराम्रो।',
   'Next time, try going around it.': 'अर्को पटक छेउबाट जानुहोस् है।',
   // Carpets
-  'Your carpet': 'तपाईंको कार्पेट', 'Fly through Nepal. Win the race!': 'नेपाल घुम्दै उड्नुहोस्। दौड जित्नुहोस्!',
+ 'Fly through Nepal. Win the race!': 'नेपाल घुम्दै उड्नुहोस्। दौड जित्नुहोस्!',
   'Prestige Royal': 'प्रेस्टिज रोयल', 'Everest Gold': 'सगरमाथा सुन', 'Dashain Crimson': 'दसैं रातो', 'Phewa Teal': 'फेवा नीलो', 'Dhaka Heritage': 'ढाका सम्पदा', 'Tihar Lights': 'तिहार झिलिमिली',
 };
 

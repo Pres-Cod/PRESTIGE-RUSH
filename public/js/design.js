@@ -2,16 +2,6 @@
 
 export const plainDesign = (skin) => ({ field: skin.primary, accent: skin.trim, border: '', centre: '', pattern: '', corner: '' });
 
-// Every carpet in the shop has its own finished pattern for the end screen
-const RICH = {
-  royal: ['teeth', 'lotus', 'lattice', 'fan'], everest: ['steps', 'sun', 'stars', 'gem'], dashain: ['petals', 'mandala', 'blossom', 'flower'],
-  phewa: ['beads', 'lotus', 'waves', 'flower'], dhaka: ['teeth', 'diamond', 'lattice', 'gem'], tihar: ['petals', 'sun', 'stars', 'fan'],
-};
-export function richDesign(skin) {
-  const [border, centre, pattern, corner] = RICH[skin.id] || RICH.royal;
-  return { field: skin.primary, accent: skin.trim, border, centre, pattern, corner };
-}
-
 const DESIGN_IVORY = '#f6eeda';
 
 export function paintCarpet(ctx, w, h, design, logo) {

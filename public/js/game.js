@@ -16,7 +16,6 @@ import {
   trackAchievement,
   trackMission,
 } from './progress.js';
-import { paintCarpet, richDesign } from './design.js';
 import { RIVALS, makeRivals, stepRival } from './rivals.js';
 import { getLang, num, setLang, t, translatePage } from './i18n.js';
 import { ANIMALS, VEHICLES } from './obstacles.js';
@@ -39,7 +38,7 @@ const DUCK_Y = 0.42;
 const COMBO_STEP = 12; // combo points per multiplier level
 const MAX_MULT = 6;
 const COMBO_HOLD = 3.5; // seconds before an idle combo drops a level
-const REVIVE_COST = 50;
+const RESTART_AFTER = 6; // seconds on the end screen before a new run starts by itself
 const TRIES = 3; // crashes allowed before the run ends
 
 const POWERS = {
@@ -119,13 +118,13 @@ class CarpetRush {
     click('btn-retry', () => this.start());
     click('btn-menu', () => this.showMenu());
     click('btn-quit', () => this.showMenu());
-    click('btn-revive', () => this.revive());
+    // Touching the end screen means you are still reading it: stay
+    $('overlay-over').addEventListener('pointerdown', () => (this.stay = true));
     click('btn-pause', () => this.pause());
     click('btn-resume', () => this.resume());
     click('btn-shop', () => this.openShop());
     click('btn-close-shop', () => this._closeModals());
     click('menu-rank', () => this.openAwards());
-    click('go-rank', () => this.openAwards());
     click('btn-close-awards', () => this._closeModals());
     click('btn-mute', () => this._toggleMute());
     click('btn-lang', () => {
@@ -193,6 +192,7 @@ class CarpetRush {
 
   act(dir) {
     if (this.state !== 'playing' || this.countdown > 0) return;
+    this.steered = true;
     if (dir === 'left' || dir === 'right') {
       const lane = clamp(this.lane + (dir === 'left' ? -1 : 1), -1, 1);
       if (lane === this.lane) return;
@@ -232,10 +232,10 @@ class CarpetRush {
       grounded: true, duckLeft: 0, jumpBuffer: 0, safe: 0, stumble: 0,
       combo: 0, comboIdle: 0, coinStep: 0, countdown: 0,
       nextRow: 48, nextPower: 150, rows: 0, openLane: 0,
-      tries: TRIES, revived: false, counted: false, banked: 0, flown: 0, unlocked: [],
-      rivals: [], result: null, prize: 0, won: false,
+      tries: TRIES, steered: false, stay: false,
+      rivals: [], result: null,
       nextPinch: 0, nextBanter: 0, crashedInto: '',
-      letter: null, nextLetter: 60, spelled: false, crashLeft: 0, overFor: 0,
+      letter: null, nextLetter: 60, crashLeft: 0, overFor: 0,
     });
   }
 
@@ -282,6 +282,7 @@ class CarpetRush {
     this.result = this._standings();
     this.crashLeft = 0.9;
     this.world.shake = 1.1;
+    this._slam(t('Bigriyo!'));
     this.sound.hit();
     navigator.vibrate?.(80);
     this.world.burst(this.x, this.y, 0, 24, BRAND.crimsonHex, 8);
@@ -294,25 +295,15 @@ class CarpetRush {
     const p = this.progress;
     const metres = Math.floor(this.dist);
     const score = Math.floor(this.score);
-    if (!this.counted) p.runs++;
-    this.counted = true;
-    p.bank += this.runMomos - this.banked;
+    p.runs++;
     const place = this.result.findIndex((r) => r.you);
-    // A revived run can finish twice: pay only the improvement, and count one win
-    const prize = metres >= PRIZE_DISTANCE ? Math.max(this.prize, PRIZES[place]) : this.prize;
-    p.bank += prize - this.prize;
-    this.prize = prize;
-    if (place === 0 && metres >= PRIZE_DISTANCE && !this.won) {
-      this.won = true;
-      this._achieve('wins', 1);
-    }
-    this.banked = this.runMomos;
+    const prize = metres >= PRIZE_DISTANCE ? PRIZES[place] : 0;
+    p.bank += this.runMomos + prize;
+    if (place === 0 && metres >= PRIZE_DISTANCE) this._achieve('wins', 1);
     const isBest = score > p.best && score > 0;
     p.best = Math.max(p.best, score);
     p.bestDistance = Math.max(p.bestDistance, metres);
-    // A revived run ends twice, so only add the metres since last time
-    this._achieve('flown', metres - this.flown);
-    this.flown = metres;
+    this._achieve('flown', metres);
     this._achieve('score', score);
     // The end screen sums the run up, so clear anything still floating over it
     this.toasts = [];
@@ -332,25 +323,8 @@ class CarpetRush {
     $('go-new-best').hidden = !isBest;
     $('go-place').textContent = place === 0 ? t('You won the race!') : t('{place} place', { place: t(PLACES[place]) });
     $('go-line').textContent = t(line);
-    $('go-momos').textContent = prize ? t('+{n} and {prize} prize', { n: this.runMomos, prize }) : `+${num(this.runMomos)}`;
-    $('go-race').innerHTML = this.result
-      .map((r, i) => `<li class="${r.you ? 'you' : ''}"><span>${t(PLACES[i])}</span><b>${t(r.name)}</b>${t('{n} m', { n: Math.floor(r.dist) })}</li>`)
-      .join('');
-    $('btn-revive').hidden = this.revived || p.bank < REVIVE_COST;
-    $('btn-revive').textContent = t('Keep flying · 🥟 {n}', { n: REVIVE_COST });
-    this._renderRank($('go-rank'));
-    this._renderUnlocked();
-    this._renderCarpet();
-    this._renderJourney();
-  }
-
-  revive() {
-    if (this.state !== 'over' || this.revived || this.progress.bank < REVIVE_COST) return;
-    this.progress.bank -= REVIVE_COST;
-    saveProgress(this.progress);
-    this.revived = true;
-    this.tries = 1;
-    this._respawn();
+    $('go-momos').textContent = `+${num(this.runMomos + prize)}`;
+    $('go-dist').textContent = t('{n} m', { n: Math.floor(this.dist) });
   }
 
   // Carry on from where the carpet crashed, with the road ahead cleared
@@ -458,7 +432,6 @@ class CarpetRush {
       if (p.letters === WORD.length) {
         p.letters = 0;
         p.bank += WORD_REWARD;
-        this.spelled = true;
         this.toasts.push({ icon: '🏆', title: t('You spelled PRESTIGE!'), note: `+${num(WORD_REWARD)} 🥟` });
         this._achieve('word', 1);
         this._nextToast();
@@ -545,7 +518,7 @@ class CarpetRush {
     if (zone !== this.zone) {
       this.zone = zone;
       const place = ZONES[zone % ZONES.length];
-      this._hint(t('Welcome to {place}', { place: t(place.name) }), 3400, t(place.fact));
+      this._placeCard(place);
       this._achieve('places', 1);
       this.sound.achievement();
     }
@@ -724,7 +697,6 @@ class CarpetRush {
   _achieve(kind, amount) {
     const earned = trackAchievement(this.progress, kind, amount);
     if (!earned.length) return;
-    this.unlocked.push(...earned);
     if (this.state !== 'over') {
       for (const a of earned) {
         this.toasts.push({ icon: a.icon, title: `${t(a.name)}: ${WORD.slice(0, a.tier)}`, note: t('Letter {a} of {b} · +{n} 🥟', { a: a.tier, b: WORD.length, n: a.reward }) });
@@ -763,6 +735,7 @@ class CarpetRush {
 
   _show(id) {
     for (const el of ['hud', 'overlay-menu', 'overlay-pause', 'overlay-over']) $(el).hidden = el !== id;
+    if (id !== 'hud') $('place').hidden = $('slam').hidden = true;
     $('btn-pause').hidden = id !== 'hud';
   }
 
@@ -803,6 +776,25 @@ class CarpetRush {
     el.hidden = false;
     clearTimeout(this.hintTimer);
     this.hintTimer = setTimeout(() => (el.hidden = true), ms);
+  }
+
+  // One huge word across the screen
+  _slam(text) {
+    const el = $('slam');
+    el.firstElementChild.textContent = text;
+    el.hidden = false;
+    clearTimeout(this.slamTimer);
+    this.slamTimer = setTimeout(() => (el.hidden = true), 1000);
+  }
+
+  // The name of the place in the corner as you arrive, like a film title
+  _placeCard(place) {
+    const el = $('place');
+    el.querySelector('b').textContent = t(place.name);
+    el.querySelector('span').textContent = t(place.fact);
+    el.hidden = false;
+    clearTimeout(this.placeTimer);
+    this.placeTimer = setTimeout(() => (el.hidden = true), 3800);
   }
 
   _popup(text, cls) {
@@ -924,40 +916,6 @@ class CarpetRush {
       <span class="m-bar"><i style="width:${r.pct}%"></i></span></span><span class="rank-link">${t('Achievements ›')}</span>`;
   }
 
-  _renderJourney() {
-    const reached = Math.floor(this.dist / ZONE_LENGTH);
-    const seen = [...new Set(ZONES.slice(0, reached + 1).map((z) => t(z.name)))];
-    const next = ZONES[(reached + 1) % ZONES.length];
-    $('go-trip').textContent = t('Your journey: {places}', { places: seen.join(' → ') });
-    $('go-next').textContent = t('Next stop: {place}, {m} m away', {
-      place: t(next.name),
-      m: Math.ceil((reached + 1) * ZONE_LENGTH - this.dist),
-    });
-  }
-
-  // The end screen shows off the carpet you flew, finished in full
-  _renderCarpet() {
-    const canvas = $('go-carpet');
-    const skin = getSkin(this.progress.skin);
-    paintCarpet(canvas.getContext('2d'), canvas.width, canvas.height, richDesign(skin), this.world.logo);
-    canvas.setAttribute('aria-label', t(skin.name));
-    $('go-design').textContent = t(skin.name);
-    $('go-design-note').textContent = t('Your carpet');
-    const n = this.spelled ? WORD.length : this.progress.letters;
-    $('go-word').innerHTML = wordHtml(n);
-    $('go-word').setAttribute('aria-label', `${n} of ${WORD.length} letters of PRESTIGE collected`);
-  }
-
-  _renderUnlocked() {
-    const el = $('go-unlocked');
-    const shown = this.unlocked.slice(-2).reverse();
-    const more = this.unlocked.length - shown.length;
-    el.hidden = !shown.length;
-    el.innerHTML =
-      shown.map((a) => `<span class="chip">${a.icon} ${t(a.name)} <span class="word">${wordHtml(a.tier)}</span></span>`).join('') +
-      (more ? `<span class="chip">${t('+{n} more', { n: more })}</span>` : '');
-  }
-
   openAwards() {
     const p = this.progress;
     $('awards-level').textContent = `${num(getRank(p).level)} / ${num(MAX_LEVEL)}`;
@@ -1066,6 +1024,12 @@ class CarpetRush {
       }
     } else if (this.state === 'over') {
       this.overFor += dt;
+      // Straight back to the start for the next go, unless nobody is there or they are reading
+      const wait = this.steered && !this.stay && MODALS.every((id) => $(id).hidden);
+      const left = Math.ceil(RESTART_AFTER - this.overFor);
+      const label = wait && left > 0 ? `${t('Play again')} · ${num(left)}` : t('Play again');
+      if ($('btn-retry').textContent !== label) $('btn-retry').textContent = label;
+      if (wait && left <= 0) this.start();
     }
 
     // Ten score updates a second read just as well, and leave phones more time to draw
