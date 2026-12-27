@@ -103,6 +103,8 @@ export class GameWorld {
     this.shake = 0;
     this.bump = 0;
     this.zoneMix = 0;
+    this.view = VIEW;
+    this.every = 1; // draw on every screen refresh, or every second one
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LIGHT ? 1.5 : 1.75));
@@ -139,7 +141,7 @@ export class GameWorld {
     this._buildObstacles();
     this._buildMomos();
     this._buildPowers();
-    this._buildChoices();
+    this._buildLetters();
     this._buildParticles();
     this.scene.traverse((o) => {
       if (o.isMesh && (Array.isArray(o.material) || o.material.isMeshStandardMaterial)) {
@@ -214,6 +216,8 @@ export class GameWorld {
     const street = (this.street = new THREE.Mesh(new THREE.PlaneGeometry(80, 170, 1, 60), this.streetMat));
     street.rotation.x = -Math.PI / 2;
     street.position.z = -65;
+    // Kept crisp into the distance: a shimmering road reads as stutter
+    if (LIGHT) this.runnerMat.map.anisotropy = this.streetMat.map.anisotropy = 6;
     this.scene.add(runner, street);
 
     // Soft shade where the buildings meet the pavement
@@ -441,7 +445,9 @@ export class GameWorld {
 
     // Gateway into the next place, set by distance rather than looping
     this.gate = new THREE.Group();
-    this.gateMat = new THREE.MeshBasicMaterial({ map: gateTexture('', '') });
+    // All painted beforehand, so nothing has to be drawn in the middle of a run
+    this.gateMaps = ZONES.map((z) => gateTexture(z.nepali, z.name));
+    this.gateMat = new THREE.MeshBasicMaterial({ map: this.gateMaps[1] });
     for (const x of [-5.6, 5.6]) {
       this.gate.add(box(1.1, 6.4, 1.1, oldBrick, x, 3.2, 0), box(1.4, 0.3, 1.4, woodMat, x, 6.5, 0));
       const cap = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1, 4), roofMat);
@@ -665,6 +671,7 @@ export class GameWorld {
     const mesh = choose(fresh.length ? fresh : pool);
     if (!mesh) return null;
     pool.splice(pool.indexOf(mesh), 1);
+    this.scene.add(mesh);
     const { kind, len } = mesh.userData;
     seen.push(kind);
     if (seen.length > 3) seen.shift();
@@ -677,6 +684,7 @@ export class GameWorld {
 
   releaseObstacle(type, mesh) {
     mesh.visible = false;
+    mesh.removeFromParent();
     this.pools[type].push(mesh);
   }
 
@@ -767,26 +775,8 @@ export class GameWorld {
     };
   }
 
-  // Memory gates: sets of three carpets to fly through, and the collectable letters of PRESTIGE
-  _buildChoices() {
-    const frame = std(BRAND.goldHex, 0.35, { metalness: 0.4 });
-    this.gateSets = [0, 1, 2].map(() => [-1, 0, 1].map((lane) => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 288;
-      canvas.height = 400;
-      const map = new THREE.CanvasTexture(canvas);
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.anisotropy = 4;
-      const group = new THREE.Group();
-      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2.16, 3), new THREE.MeshBasicMaterial({ map }));
-      sheet.position.y = 1.85;
-      group.add(sheet, box(2.4, 0.12, 0.12, frame, 0, 3.4, 0), box(0.1, 3.4, 0.1, frame, -1.15, 1.7, 0), box(0.1, 3.4, 0.1, frame, 1.15, 1.7, 0));
-      group.position.x = lane * LANE_W;
-      group.visible = false;
-      this.scene.add(group);
-      return { group, canvas, map };
-    }));
-
+  // The collectable letters of PRESTIGE
+  _buildLetters() {
     const edge = std(BRAND.goldHex, 0.3, { metalness: 0.5 });
     this.letterTiles = [...WORD].map((c) => {
       const face = new THREE.MeshBasicMaterial({ map: createLetterTexture(c) });
@@ -797,35 +787,9 @@ export class GameWorld {
     });
   }
 
-  setGate(set, options) {
-    options.forEach(({ design, name }, i) => {
-      const { canvas, map } = this.gateSets[set][i];
-      const ctx = canvas.getContext('2d');
-      paintCarpet(ctx, 288, 340, design, null);
-      ctx.fillStyle = BRAND.navy;
-      ctx.fillRect(0, 340, 288, 60);
-      ctx.fillStyle = BRAND.ivory;
-      ctx.font = 'bold 34px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(name, 144, 371, 268);
-      map.needsUpdate = true;
-    });
-  }
-
-  // The hero flies the carpet as remembered so far; null puts the bought carpet back
-  setDesign(design) {
-    this.design = design && { ...design };
-    this._weaveHero();
-  }
-
   _weaveHero() {
     this.carpetTop.map.dispose();
-    if (!this.design) {
-      this.carpetTop.map = createHeroCarpetTexture(this.skin, this.logo);
-      return;
-    }
-    this.carpetTop.map = this._weave(this.design);
+    this.carpetTop.map = createHeroCarpetTexture(this.skin, this.logo);
   }
 
   _weave(design) {
@@ -916,6 +880,9 @@ export class GameWorld {
     this.lens.render(this.scene, this.camera, 0, 0);
     for (const o of hidden) o.visible = false;
     for (const o of culled) o.frustumCulled = true;
+    this.gateMaps.forEach((map) => this.renderer.initTexture(map));
+    // Obstacles join the scene only while they are on the road
+    for (const pool of Object.values(this.pools)) for (const o of pool) o.removeFromParent();
     for (const o of [...wings.children]) o.removeFromParent();
     wings.removeFromParent();
   }
@@ -946,11 +913,7 @@ export class GameWorld {
 
   // On slower devices, trade sharpness and then shadows for an even frame rate
   _keepSmooth(dt, s) {
-    if (s.paused || dt <= 0) return;
-    if (LIGHT) {
-      this._keepSharpness(dt);
-      return;
-    }
+    if (LIGHT || s.paused || dt <= 0) return;
     this.pacing = (this.pacing ?? 1 / 60) * 0.97 + dt * 0.03;
     this.settled = (this.settled || 0) + dt;
     if (this.settled < 2.5 || this.pacing < 1 / 42 || (this.saving || 0) >= 3) return;
@@ -967,16 +930,24 @@ export class GameWorld {
     this.resize();
   }
 
-  // Phones already start light: only the sharpness is left to trade, which never causes a pause
-  _keepSharpness(dt) {
-    this.pacing = (this.pacing ?? 1 / 60) * 0.95 + dt * 0.05;
-    this.settled = (this.settled || 0) + dt;
-    const now = this.renderer.getPixelRatio();
-    if (this.settled < 1.5 || this.pacing < 1 / 50 || now <= 0.9) return;
-    this.settled = 0;
-    this.pacing = 1 / 60;
-    this.renderer.setPixelRatio(Math.max(0.9, now - 0.3));
-    this.resize();
+  // Phones start light, then settle at whatever this one can hold evenly. An even pace matters more
+  // than a high one, so late frames are counted rather than averaged.
+  watchPace(raw) {
+    if (!LIGHT || raw > 0.25) return;
+    (this.paces ??= []).push(raw);
+    if (this.paces.length < 90) return;
+    const sorted = this.paces.slice().sort((a, b) => a - b);
+    this.paces = [];
+    const beat = sorted[9];
+    const late = sorted.filter((d) => d > beat * 1.5).length / sorted.length;
+    if (late < 0.12 && beat < 0.02 * this.every) return;
+    const sharp = this.renderer.getPixelRatio();
+    if (this.every === 1 && beat < 0.0105) this.every = 2; // fast screens: a steady 60 instead of an uneven 120
+    else if (sharp > 0.9) {
+      this.renderer.setPixelRatio(Math.max(0.9, sharp - 0.3));
+      this.resize();
+    } else if (this.view > 85) this.view = this.scene.fog.far = 85;
+    else if (this.every === 1 && late > 0.35) this.every = 2;
   }
 
   // s: read-only view of the run, supplied by game.js
@@ -1002,7 +973,7 @@ export class GameWorld {
       if (wrapped) u.z -= u.span;
       else if (u.z < 14 - u.span) u.z += u.span;
       o.position.z = u.z;
-      if (u.far) o.visible = u.z > -u.far;
+      if (u.far) o.visible = u.z > -Math.min(u.far, this.view);
       if (u.animate && o.visible) u.animate(t);
       if (u.views && (wrapped || redress)) u.views(placeAt(s.dist - u.z));
     }
@@ -1010,8 +981,7 @@ export class GameWorld {
     if (border !== this.border) {
       this.border = border;
       const next = ZONES[border % ZONES.length];
-      this.gateMat.map.dispose();
-      this.gateMat.map = gateTexture(next.nepali, next.name);
+      this.gateMat.map = this.gateMaps[ZONES.indexOf(next)];
     }
     this.gate.position.z = s.dist - border * ZONE_LENGTH;
     this.gate.visible = this.gate.position.z > -VIEW;
@@ -1148,15 +1118,6 @@ export class GameWorld {
       mesh.instanceMatrix.needsUpdate = true;
     }
 
-    // Name tags fade while there are memory carpets to read behind them
-    for (const r of this.rivals) r.tag.material.opacity += ((s.gates.length ? 0.15 : 0.8) - r.tag.material.opacity) * Math.min(1, dt * 5);
-    this.gateSets.forEach((set, k) => {
-      const gate = s.gates.find((g) => g.set === k);
-      for (const c of set) {
-        c.group.visible = !!gate;
-        if (gate) c.group.position.z = s.dist - gate.s;
-      }
-    });
     this.letterTiles.forEach((tile, i) => {
       tile.visible = s.letter?.index === i;
       if (!tile.visible) return;
@@ -1197,8 +1158,10 @@ export class GameWorld {
     c.updateProjectionMatrix();
     this.shake = Math.max(0, this.shake - dt * 1.6);
     const j = this.shake * this.shake;
+    // Trails the carpet a little, so lane changes sweep instead of snapping
+    this.camX = (this.camX ?? s.x) + (s.x - (this.camX ?? s.x)) * (1 - Math.exp(-dt * 10));
     c.position.set(
-      s.x * 0.68 + (Math.random() - 0.5) * j,
+      this.camX * 0.68 + (Math.random() - 0.5) * j,
       (this.portrait ? 5.4 : 4.3) + (s.y - HOVER_Y) * 0.22 + (Math.random() - 0.5) * j,
       this.portrait ? 9 : 7
     );
@@ -1206,7 +1169,7 @@ export class GameWorld {
     const drop = s.menu ? (this.portrait ? 7.5 : 5) : 0;
     this.aim = (this.aim ?? drop) + (drop - (this.aim ?? drop)) * Math.min(1, dt * 4);
     c.position.z += this.aim * 0.35;
-    c.lookAt(s.x * 0.8, (this.portrait ? 1.4 : 1.7) - this.aim, -9);
+    c.lookAt(this.camX * 0.8, (this.portrait ? 1.4 : 1.7) - this.aim, -9);
     // Bank gently into turns
     this.roll = (this.roll || 0) + (s.lean * 0.028 - (this.roll || 0)) * Math.min(1, dt * 5);
     c.rotateZ(-this.roll);

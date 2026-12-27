@@ -1,5 +1,4 @@
 import { t } from './i18n.js';
-import { freshMind } from './mind.js';
 
 // Saved progress, carpets to buy, and rotating missions
 
@@ -24,7 +23,6 @@ const MISSION_TYPES = {
   powers: { icon: '🎁', text: (n) => t('Grab {n} power-ups', { n }), base: 4 },
   combo: { icon: '🔥', text: (n) => t('Reach a x{n} combo', { n }), base: 3, best: true, max: 6 },
   smash: { icon: '💥', text: (n) => t('Smash {n} obstacles on chiya', { n }), base: 5 },
-  recall: { icon: '🧠', text: (n) => t('Remember {n} carpet parts', { n }), base: 5 },
 };
 
 // Every achievement has eight levels, and each level lights one letter
@@ -35,7 +33,6 @@ export const WORD_REWARD = 200; // for collecting all the letters on the course
 // best: true compares single results; otherwise the count adds up for life
 export const ACHIEVEMENTS = {
   word: { icon: '🔤', name: 'Prestige Speller', text: (n) => t(n === 1 ? 'Spell PRESTIGE once' : 'Spell PRESTIGE {n} times', { n }), goals: [1, 3, 7, 15, 30, 60, 100, 200] },
-  memory: { icon: '🧠', name: 'Sharp Mind', text: (n) => t(n === 1 ? 'Rebuild a carpet from memory' : 'Rebuild {n} carpets from memory', { n }), goals: [1, 3, 8, 20, 40, 80, 150, 300] },
   wins: { icon: '🥇', name: 'Race Champion', text: (n) => t(n === 1 ? 'Win a race' : 'Win {n} races', { n }), goals: [1, 3, 8, 20, 40, 80, 150, 300] },
   distance: { icon: '🏁', name: 'Long Hauler', text: (n) => t('Fly {n} m in one run', { n }), goals: [250, 500, 900, 1400, 2000, 2800, 3800, 5000], best: true },
   score: { icon: '🏆', name: 'High Flyer', text: (n) => t('Score {n} in one run', { n }), goals: [2000, 5000, 10000, 20000, 35000, 60000, 90000, 130000], best: true },
@@ -78,7 +75,6 @@ function fresh() {
     level: 0,
     stats: null, // achievement counts, by kind
     tiers: {}, // achievement levels earned, by kind
-    mind: freshMind(), // what the Weaver has learned about this player
     letters: 0, // letters of PRESTIGE collected towards the next full word
     missions: [makeMission('momos', 0), makeMission('jumps', 0), makeMission('distance', 0)],
   };
@@ -93,13 +89,9 @@ function withStats(state) {
     missions: state.level,
   };
   state.tiers ??= {};
-  // Sharp Mind replaced an older carpet achievement: keep what was earned
-  for (const list of [state.stats, state.tiers]) {
-    if (list.designs === undefined) continue;
-    list.memory ??= list.designs;
-    delete list.designs;
-  }
-  state.mind = { ...freshMind(), ...state.mind };
+  // Left over from the memory challenge, which the game no longer has
+  delete state.mind;
+  for (const list of [state.stats, state.tiers]) for (const kind of ['designs', 'memory', 'recall']) delete list[kind];
   return state;
 }
 
@@ -107,6 +99,14 @@ export function loadProgress() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     const state = { ...fresh(), ...saved };
+    // A mission that no longer exists is swapped for one that does, keeping everything else
+    if (Array.isArray(state.missions)) {
+      state.missions = state.missions.map((m, i, all) => {
+        if (MISSION_TYPES[m.kind]) return m;
+        const free = Object.keys(MISSION_TYPES).filter((k) => !all.some((x) => x.kind === k));
+        return makeMission(free[i], state.level || 0);
+      });
+    }
     const valid =
       Array.isArray(state.owned) &&
       Array.isArray(state.missions) &&

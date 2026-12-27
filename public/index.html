@@ -5,32 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1e2c4c" />
   <title>Prestige Carpet Rush</title>
-  <meta name="description" content="A 3D endless runner game in which a rider steers a flying carpet down a three-lane Kathmandu street. Players change lanes, jump rolled rugs, duck under marigold gates, dodge trucks, rebuild carpets from memory for a Weaver that learns how each player thinks, pass through Kathmandu, Patan, Lumbini, Pokhara and Sagarmatha, collect momos, grab power-ups, complete missions and buy new carpets. Realistic brick, cobblestone and mountain scenery with Prestige Flooring branding. Similar to Subway Surfers or Temple Run." />
+  <meta name="description" content="A 3D endless runner game in which a rider steers a flying carpet down a three-lane Kathmandu street. Players change lanes, jump rolled rugs, duck under marigold gates, dodge trucks, race two rivals, pass through Kathmandu, Patan, Lumbini, Pokhara and Sagarmatha, collect momos, grab power-ups, complete missions and buy new carpets. Realistic brick, cobblestone and mountain scenery with Prestige Flooring branding. Similar to Subway Surfers or Temple Run." />
   <link rel="icon" type="image/png" href="./assets/prestige-logo.png" />
-  <link rel="stylesheet" href="./styles.css?v=a8aad50252" />
+  <link rel="stylesheet" href="./styles.css?v=8596736c31" />
   <script type="importmap">{
   "imports": {
     "three": "./vendor/three.module.min.js",
-    "./js/animals.js": "./js/animals.js?v=a8aad50252",
-    "./js/art.js": "./js/art.js?v=a8aad50252",
-    "./js/audio.js": "./js/audio.js?v=a8aad50252",
-    "./js/buildings.js": "./js/buildings.js?v=a8aad50252",
-    "./js/design.js": "./js/design.js?v=a8aad50252",
-    "./js/device.js": "./js/device.js?v=a8aad50252",
-    "./js/game.js?v=a8aad50252": "./js/game.js?v=a8aad50252",
-    "./js/i18n.js": "./js/i18n.js?v=a8aad50252",
-    "./js/lens.js": "./js/lens.js?v=a8aad50252",
-    "./js/mind.js": "./js/mind.js?v=a8aad50252",
-    "./js/nepal.js": "./js/nepal.js?v=a8aad50252",
-    "./js/obstacles.js": "./js/obstacles.js?v=a8aad50252",
-    "./js/people.js": "./js/people.js?v=a8aad50252",
-    "./js/photos.js": "./js/photos.js?v=a8aad50252",
-    "./js/progress.js": "./js/progress.js?v=a8aad50252",
-    "./js/rivals.js": "./js/rivals.js?v=a8aad50252",
-    "./js/roadside.js": "./js/roadside.js?v=a8aad50252",
-    "./js/scans.js": "./js/scans.js?v=a8aad50252",
-    "./js/scene.js": "./js/scene.js?v=a8aad50252",
-    "./js/textures.js": "./js/textures.js?v=a8aad50252"
+    "./js/animals.js": "./js/animals.js?v=8596736c31",
+    "./js/art.js": "./js/art.js?v=8596736c31",
+    "./js/audio.js": "./js/audio.js?v=8596736c31",
+    "./js/buildings.js": "./js/buildings.js?v=8596736c31",
+    "./js/design.js": "./js/design.js?v=8596736c31",
+    "./js/device.js": "./js/device.js?v=8596736c31",
+    "./js/game.js?v=8596736c31": "./js/game.js?v=8596736c31",
+    "./js/i18n.js": "./js/i18n.js?v=8596736c31",
+    "./js/lens.js": "./js/lens.js?v=8596736c31",
+    "./js/nepal.js": "./js/nepal.js?v=8596736c31",
+    "./js/obstacles.js": "./js/obstacles.js?v=8596736c31",
+    "./js/people.js": "./js/people.js?v=8596736c31",
+    "./js/photos.js": "./js/photos.js?v=8596736c31",
+    "./js/progress.js": "./js/progress.js?v=8596736c31",
+    "./js/rivals.js": "./js/rivals.js?v=8596736c31",
+    "./js/roadside.js": "./js/roadside.js?v=8596736c31",
+    "./js/scans.js": "./js/scans.js?v=8596736c31",
+    "./js/scene.js": "./js/scene.js?v=8596736c31",
+    "./js/textures.js": "./js/textures.js?v=8596736c31"
   }
 }</script>
 </head>
@@ -76,12 +75,6 @@
     </div>
     <ol id="hud-race" class="race" aria-label="Race positions"></ol>
     <div id="shout" class="shout" aria-hidden="true" hidden></div>
-    <div id="recall" class="recall" role="img" aria-label="A carpet to remember" hidden>
-      <b data-t="Remember this carpet!">Remember this carpet!</b>
-      <canvas id="recall-carpet" width="360" height="440"></canvas>
-      <div class="recall-bar"><i id="recall-time"></i></div>
-      <small id="recall-level"></small>
-    </div>
     <div id="hint" class="hint" role="status" hidden></div>
 
     <div id="toast" class="toast" role="status" hidden>
@@ -96,13 +89,13 @@
       <div class="menu-top">
         <img class="brand-logo" src="./assets/prestige-logo.png" alt="Prestige Flooring" draggable="false" />
         <h1 data-t="Carpet Rush">Carpet Rush</h1>
-        <p class="menu-sub" data-t="Fly through Nepal. Outsmart the Weaver.">Fly through Nepal. Outsmart the Weaver.</p>
+        <p class="menu-sub" data-t="Fly through Nepal. Win the race!">Fly through Nepal. Win the race!</p>
       </div>
       <div class="menu-bottom">
         <p id="load-problem" class="load-problem" role="alert" hidden></p>
         <ul id="menu-missions" class="missions" aria-label="Missions"></ul>
         <button id="menu-rank" class="rank" type="button"></button>
-        <div class="stats"><span><span data-t="Best">Best</span> <b id="menu-best">0</b></span><span>🧠 <span data-t="Memory level">Memory level</span> <b id="menu-mind">1</b></span><span><span data-t="Momos">Momos</span> <b id="menu-bank">0</b></span></div>
+        <div class="stats"><span><span data-t="Best">Best</span> <b id="menu-best">0</b></span><span><span data-t="Momos">Momos</span> <b id="menu-bank">0</b></span></div>
         <div class="btn-row">
           <button id="btn-shop" class="ghost-btn" type="button" data-t="Carpets">Carpets</button>
           <button id="btn-play" class="play-btn" type="button" data-t="Play" disabled>Loading…</button>
@@ -206,6 +199,6 @@
       setTimeout(failed, 45000);
     })();
   </script>
-  <script type="module" src="./js/game.js?v=a8aad50252"></script>
+  <script type="module" src="./js/game.js?v=8596736c31"></script>
 </body>
 </html>

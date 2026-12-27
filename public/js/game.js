@@ -16,8 +16,7 @@ import {
   trackAchievement,
   trackMission,
 } from './progress.js';
-import { paintCarpet, plainDesign } from './design.js';
-import { askPart, finishRound, learnAnswer, newRound } from './mind.js';
+import { paintCarpet, richDesign } from './design.js';
 import { RIVALS, makeRivals, stepRival } from './rivals.js';
 import { getLang, num, setLang, t, translatePage } from './i18n.js';
 import { ANIMALS, VEHICLES } from './obstacles.js';
@@ -34,6 +33,7 @@ const JUMP_TIME = 0.72;
 const JUMP_HEIGHT = 2.3;
 const GRAVITY = (8 * JUMP_HEIGHT) / JUMP_TIME ** 2;
 const JUMP_VEL = (GRAVITY * JUMP_TIME) / 2;
+const GLIDE = 23; // how quickly a lane change settles
 const DUCK_TIME = 0.62;
 const DUCK_Y = 0.42;
 const COMBO_STEP = 12; // combo points per multiplier level
@@ -48,9 +48,6 @@ const POWERS = {
   shield: { icon: '🛡️', name: 'Shield Up!', time: 20 },
   double: { icon: '✨', name: 'Double Score!', time: 10 },
 };
-const ROUND_GAP = 9; // seconds of flying between memory challenges
-const GATE_GAP = 4.6; // seconds between the questions of one challenge
-const GATE_SETS = 3; // questions that can stand on the road at once
 const LETTER_GAP = 75;
 // The word with its first n letters lit, set like the logo
 const wordHtml = (n) => [...WORD].map((c, i) => `<i class="${i < n ? 'on' : ''}">${c}</i>`).join('');
@@ -88,6 +85,7 @@ class CarpetRush {
     loadPosters().then((images) => this.world.setPosters(images));
     loadLogo().then((img) => this.world.setLogo(img));
     this.last = performance.now();
+    this.beat = 0;
     requestAnimationFrame((t) => this._loop(t));
   }
 
@@ -213,13 +211,12 @@ class CarpetRush {
     this.active = { turbo: 0, magnet: 0, shield: 0, double: 0 };
     Object.assign(this, {
       dist: 0, score: 0, runMomos: 0, zone: 0, speed: SPEED_START, moved: 0,
-      lane: 0, prevLane: 0, laneAge: 9, x: 0, y: HOVER_Y, vy: 0, lean: 0,
+      lane: 0, prevLane: 0, laneAge: 9, x: 0, vx: 0, y: HOVER_Y, vy: 0, lean: 0,
       grounded: true, duckLeft: 0, jumpBuffer: 0, safe: 0, stumble: 0,
       combo: 0, comboIdle: 0, coinStep: 0, countdown: 0,
       nextRow: 48, nextPower: 150, rows: 0, openLane: 0,
       tries: TRIES, revived: false, counted: false, banked: 0, flown: 0, unlocked: [],
       rivals: [], result: null, prize: 0, won: false,
-      round: null, gates: [], nextRound: 75, woven: null, lastRound: null, recalled: 0, asked: 0, laterHint: null,
       letter: null, nextLetter: 60, spelled: false, crashLeft: 0, overFor: 0,
     });
   }
@@ -229,10 +226,8 @@ class CarpetRush {
     this.state = 'playing';
     this.rivals = makeRivals(this.progress.bestDistance);
     // A rival never flies the player's own carpet
-    this.world.setDesign(null);
     this.world.setRivals(RIVALS.map((r) => ({ name: t(r.name), skin: getSkin(r.skins.find((id) => id !== this.progress.skin)) })));
     this.tutorial = this.progress.runs === 0;
-    if (this.tutorial) this.nextRound = 170;
     this._show('hud');
     this._syncHud(true);
     this._hint(this.tutorial ? t('Swipe or use ← → to change lanes') : t('Race Maya and Raju. You have {n} tries!', { n: TRIES }), this.tutorial ? 3200 : 2200);
@@ -241,7 +236,6 @@ class CarpetRush {
   showMenu() {
     this._reset();
     this.state = 'menu';
-    this.world.setDesign(null);
     this._renderMenu();
     this._show('overlay-menu');
   }
@@ -328,7 +322,7 @@ class CarpetRush {
     $('btn-revive').textContent = t('Keep flying · 🥟 {n}', { n: REVIVE_COST });
     this._renderRank($('go-rank'));
     this._renderUnlocked();
-    this._renderMemory();
+    this._renderCarpet();
     this._renderJourney();
   }
 
@@ -348,7 +342,7 @@ class CarpetRush {
       this.world.releaseObstacle(o.type, o.mesh);
       return false;
     });
-    Object.assign(this, { y: HOVER_Y, vy: 0, grounded: true, duckLeft: 0, safe: 2.5, stumble: 0, x: this.lane * LANE_W });
+    Object.assign(this, { y: HOVER_Y, vy: 0, grounded: true, duckLeft: 0, safe: 2.5, stumble: 0, x: this.lane * LANE_W, vx: 0 });
     this.world.heroBody.rotation.set(0, 0, 0);
     this.state = 'playing';
     this._show('hud');
@@ -372,7 +366,6 @@ class CarpetRush {
 
   _spawnRow() {
     const s = this.nextRow;
-    if (this._spawnMemory(s)) return;
     const hard = Math.min(1, s / 1700);
     const lanes = [-1, 0, 1];
     let row; // what stands in each lane: 'free' | 'truck' | 'low' | 'high'
@@ -433,122 +426,6 @@ class CarpetRush {
     this.nextRow = end + gap;
   }
 
-  // ---------- Memory challenge ----------
-
-  get looking() {
-    return this.round?.phase === 'look';
-  }
-
-  // A challenge is a clear stretch of road to study a carpet, then one gate for each part to recall
-  _spawnMemory(s) {
-    const v = this._cruise(s);
-    const r = this.round;
-    if (!r) {
-      if (s < this.nextRound) return false;
-      const round = newRound(this.progress.mind);
-      this.round = { ...round, phase: 'wait', s, left: round.look, placed: 0, answered: 0, right: 0 };
-      const clear = s + v * (round.look + 0.6);
-      this.round.nextGate = clear + v * 1.8;
-      this.nextRow = clear;
-      return true;
-    }
-    if (r.placed >= r.asks.length || s < r.nextGate || this.gates.length >= GATE_SETS) return false;
-    s += v; // open road first, so nothing hides the three carpets
-    const ask = r.asks[r.placed];
-    const { options, designs, doubt } = askPart(this.progress.mind, ask, r.placed);
-    const set = r.placed % GATE_SETS;
-    this.gates.push({ s, ask, options, doubt, set, asked: false });
-    this.world.setGate(set, designs.map((design, i) => ({ design, name: t(options[i].name) })));
-    r.placed++;
-    r.nextGate = s + v * GATE_GAP;
-    this.nextRow = s + v * 1.25;
-    return true;
-  }
-
-  _remember(dt) {
-    const r = this.round;
-    if (!r) return;
-    if (r.phase === 'wait' && this.dist >= r.s - 4) this._showMaster();
-    if (r.phase === 'look') {
-      r.left -= dt;
-      $('recall-time').style.transform = `scaleX(${clamp(r.left / r.look, 0, 1)})`;
-      if (r.left <= 0) {
-        r.phase = 'recall';
-        $('recall').hidden = true;
-        this.sound.tick(true);
-        this._hint(...(this.laterHint || [t('Now rebuild it from memory!'), 1800]));
-        this.laterHint = null;
-      }
-    }
-    const g = this.gates[0];
-    if (!g) return;
-    const left = g.s - this.dist;
-    if (!g.asked && left < Math.max(34, this.speed * 2.3)) {
-      g.asked = true;
-      this._hint(t(g.ask.step.ask), 2100, g.doubt ? t('The Weaver bets you forgot. Prove it wrong for double!') : '');
-    }
-    if (left <= 0) this._answer(this.gates.shift());
-  }
-
-  _showMaster() {
-    const r = this.round;
-    const canvas = $('recall-carpet');
-    paintCarpet(canvas.getContext('2d'), canvas.width, canvas.height, r.master, null);
-    $('recall-level').textContent = t('Memory level {n}', { n: this.progress.mind.level });
-    $('hint').hidden = true;
-    $('recall').hidden = false;
-    r.phase = 'look';
-    this.woven = plainDesign(getSkin(this.progress.skin));
-    this.world.setDesign(this.woven);
-    this.sound.power();
-  }
-
-  _answer(g) {
-    const r = this.round;
-    const lane = clamp(Math.round(this.x / LANE_W), -1, 1) + 1;
-    const { step, answer } = g.ask;
-    const right = learnAnswer(this.progress.mind, g.ask, g.options[lane], lane);
-    r.answered++;
-    this.asked++;
-    if (right) {
-      const points = 100 * this.mult * (g.doubt ? 2 : 1);
-      r.right++;
-      this.recalled++;
-      this.woven[step.key] = answer.id;
-      this.world.setDesign(this.woven);
-      this.world.burst(this.x, 1.4, 0, 22, BRAND.goldHex, 7);
-      this.sound.power();
-      this._score(points);
-      this._addCombo(6);
-      this._popup(`${t(g.doubt ? 'You beat the Weaver!' : 'Yes!')} +${num(points)}`, 'pop-gold');
-      this._mission('recall', 1);
-    } else {
-      this.world.burst(this.x, 1.4, 0, 10, 0x8fa3bf, 4);
-      this.sound.duck();
-      this._popup(t('It was {name}', { name: t(answer.name) }), 'pop-red');
-    }
-    if (r.answered === r.asks.length) this._endRound();
-  }
-
-  _endRound() {
-    const r = this.round;
-    const mind = this.progress.mind;
-    const { change, weakest } = finishRound(mind, r.right, r.asks.length);
-    const note = weakest ? t('The Weaver noticed: {what}', { what: t(weakest.weak) }) : '';
-    if (r.right === r.asks.length) {
-      const prize = 10 * r.asks.length;
-      this.runMomos += prize;
-      this._achieve('memory', 1);
-      this._hint(t('Perfect memory! +{n} 🥟', { n: prize }), 2600, change ? t('Memory level {n}', { n: mind.level }) : t('Top level!'));
-      this.world.burst(this.x, 2, 0, 30, BRAND.crimsonHex, 8);
-      this.sound.achievement();
-    } else this._hint(t('{a} of {b} remembered', { a: r.right, b: r.asks.length }), 2400, note);
-    this.lastRound = r;
-    this.round = null;
-    this.nextRound = Math.max(this.nextRow, this.dist + this._cruise(this.dist) * ROUND_GAP);
-    saveProgress(this.progress);
-  }
-
   _letters() {
     const l = this.letter;
     if (!l) return;
@@ -589,8 +466,7 @@ class CarpetRush {
   _step(dt) {
     const turbo = this.active.turbo > 0;
     // A combo makes the carpet slightly faster, which is how you pull past a rival
-    // The carpet eases off while there is something to memorise
-    const target = this._cruise(this.dist) * (this.looking ? 0.8 : turbo ? 1.45 : 1) * (1 + (this.mult - 1) * 0.012);
+    const target = this._cruise(this.dist) * (turbo ? 1.45 : 1) * (1 + (this.mult - 1) * 0.012);
     this.speed += (target - this.speed) * Math.min(1, dt * 3);
     const move = this.speed * dt;
     this.dist += move;
@@ -603,8 +479,10 @@ class CarpetRush {
     // Lane change
     this.laneAge += dt;
     const dx = this.lane * LANE_W - this.x;
-    this.x += dx * (1 - Math.exp(-dt * 17));
-    this.lean += (clamp(dx, -1.4, 1.4) - this.lean) * Math.min(1, dt * 14);
+    // A soft spring: the carpet gathers speed, glides across and settles, with no sudden jerk
+    this.vx += (dx * GLIDE * GLIDE - this.vx * 2 * GLIDE) * dt;
+    this.x += this.vx * dt;
+    this.lean += (clamp(dx, -1.4, 1.4) - this.lean) * Math.min(1, dt * 10);
 
     // Jump and duck
     this.jumpBuffer -= dt;
@@ -640,7 +518,6 @@ class CarpetRush {
     this._obstacles();
     if (this.state !== 'playing') return;
     this._pickups(dt);
-    this._remember(dt);
     this._letters();
 
     this._mission('distance', Math.floor(this.dist));
@@ -855,7 +732,6 @@ class CarpetRush {
 
   _show(id) {
     for (const el of ['hud', 'overlay-menu', 'overlay-pause', 'overlay-over']) $(el).hidden = el !== id;
-    $('recall').hidden = id !== 'hud' || !this.looking;
     $('btn-pause').hidden = id !== 'hud';
   }
 
@@ -890,11 +766,6 @@ class CarpetRush {
   }
 
   _hint(text, ms, note = '') {
-    // Nothing may cover the carpet being memorised
-    if (this.looking) {
-      this.laterHint = [text, ms, note];
-      return;
-    }
     const el = $('hint');
     el.textContent = text;
     if (note) el.append(Object.assign(document.createElement('small'), { textContent: note }));
@@ -980,7 +851,6 @@ class CarpetRush {
 
   _renderMenu() {
     $('menu-best').textContent = num(this.progress.best);
-    $('menu-mind').textContent = num(this.progress.mind.level);
     $('menu-bank').textContent = num(this.progress.bank);
     this._renderMissions($('menu-missions'));
     this._renderRank($('menu-rank'));
@@ -1004,13 +874,14 @@ class CarpetRush {
     });
   }
 
-  _renderMemory() {
+  // The end screen shows off the carpet you flew, finished in full
+  _renderCarpet() {
     const canvas = $('go-carpet');
-    const { level } = this.progress.mind;
-    paintCarpet(canvas.getContext('2d'), canvas.width, canvas.height, this.lastRound?.master || plainDesign(getSkin(this.progress.skin)), this.world.logo);
-    canvas.setAttribute('aria-label', t('Memory level {n}', { n: level }));
-    $('go-design').textContent = `🧠 ${t('Memory level {n}', { n: level })}`;
-    $('go-design-note').textContent = this.asked ? t('{a} of {b} remembered', { a: this.recalled, b: this.asked }) : t('Fly further to meet the Weaver');
+    const skin = getSkin(this.progress.skin);
+    paintCarpet(canvas.getContext('2d'), canvas.width, canvas.height, richDesign(skin), this.world.logo);
+    canvas.setAttribute('aria-label', t(skin.name));
+    $('go-design').textContent = t(skin.name);
+    $('go-design-note').textContent = t('Your carpet');
     const n = this.spelled ? WORD.length : this.progress.letters;
     $('go-word').innerHTML = wordHtml(n);
     $('go-word').setAttribute('aria-label', `${n} of ${WORD.length} letters of PRESTIGE collected`);
@@ -1085,10 +956,24 @@ class CarpetRush {
 
   // ---------- Frame ----------
 
+  // Screens refresh evenly but report slightly uneven times. Moving by the average, and paying back
+  // any difference little by little, keeps the street gliding instead of trembling.
+  _evenly(raw) {
+    this.beatTime = Math.abs(raw - (this.beatTime || raw)) > 0.012 ? raw : (this.beatTime || raw) * 0.9 + raw * 0.1;
+    this.owed = (this.owed || 0) + raw - this.beatTime;
+    const back = clamp(this.owed * 0.1, -this.beatTime * 0.1, this.beatTime * 0.1);
+    this.owed -= back;
+    return this.beatTime + back;
+  }
+
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
-    const dt = clamp((now - this.last) / 1000, 0, 0.05);
+    const raw = (now - this.last) / 1000;
+    // Phones that cannot fill every screen refresh show every second one instead, evenly
+    if (this.world.every > 1 && ++this.beat % this.world.every) return;
     this.last = now;
+    if (this.state === 'playing') this.world.watchPace(raw);
+    const dt = this._evenly(clamp(raw, 0, 0.05));
     this.moved = 0;
 
     if (this.state === 'playing' && this.countdown > 0) {
@@ -1148,7 +1033,6 @@ class CarpetRush {
       momos: this.momos,
       power: this.power,
       rivals: this.rivals,
-      gates: this.gates,
       letter: this.letter,
     });
   }

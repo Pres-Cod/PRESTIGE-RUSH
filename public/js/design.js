@@ -1,29 +1,16 @@
 // Carpet designs made of six parts, drawn at any size.
 
-export const DESIGN_STEPS = [
-  { key: 'field', ask: 'Which colour was it?', weak: 'Colours trip you up', options: [
-    { id: '#8e1f2b', name: 'Crimson' }, { id: '#1e2c4c', name: 'Royal Navy' }, { id: '#14543f', name: 'Emerald' },
-    { id: '#0f6b6e', name: 'Teal' }, { id: '#54285f', name: 'Plum' }, { id: '#9a4a24', name: 'Terracotta' },
-  ] },
-  { key: 'border', ask: 'Which border was it?', weak: 'Borders trip you up', options: [
-    { id: 'teeth', name: 'Prestige Teeth' }, { id: 'petals', name: 'Lotus Petals' }, { id: 'steps', name: 'Temple Steps' }, { id: 'beads', name: 'Prayer Beads' },
-  ] },
-  { key: 'centre', ask: 'Which centrepiece was it?', weak: 'Centrepieces trip you up', options: [
-    { id: 'lotus', name: 'Lotus' }, { id: 'sun', name: 'Sun' }, { id: 'mandala', name: 'Mandala' }, { id: 'diamond', name: 'Diamond' },
-  ] },
-  { key: 'pattern', ask: 'Which pattern was it?', weak: 'Patterns trip you up', options: [
-    { id: 'lattice', name: 'Lattice' }, { id: 'blossom', name: 'Blossoms' }, { id: 'stars', name: 'Night Stars' }, { id: 'waves', name: 'Waves' },
-  ] },
-  { key: 'accent', ask: 'Which thread was it?', weak: 'Threads trip you up', options: [
-    { id: '#e8b84b', name: 'Gold Thread' }, { id: '#f08a3c', name: 'Marigold Thread' }, { id: '#8fc9dc', name: 'Sky Thread' }, { id: '#e89aa0', name: 'Rose Thread' },
-  ] },
-  { key: 'corner', ask: 'Which corners were they?', weak: 'Corners trip you up', options: [
-    { id: 'fan', name: 'Peacock Fans' }, { id: 'flower', name: 'Corner Flowers' }, { id: 'gem', name: 'Corner Gems' },
-  ] },
-];
-
-// Parts not yet remembered stay plain, so the carpet visibly grows with each right answer
 export const plainDesign = (skin) => ({ field: skin.primary, accent: skin.trim, border: '', centre: '', pattern: '', corner: '' });
+
+// Every carpet in the shop has its own finished pattern for the end screen
+const RICH = {
+  royal: ['teeth', 'lotus', 'lattice', 'fan'], everest: ['steps', 'sun', 'stars', 'gem'], dashain: ['petals', 'mandala', 'blossom', 'flower'],
+  phewa: ['beads', 'lotus', 'waves', 'flower'], dhaka: ['teeth', 'diamond', 'lattice', 'gem'], tihar: ['petals', 'sun', 'stars', 'fan'],
+};
+export function richDesign(skin) {
+  const [border, centre, pattern, corner] = RICH[skin.id] || RICH.royal;
+  return { field: skin.primary, accent: skin.trim, border, centre, pattern, corner };
+}
 
 const DESIGN_IVORY = '#f6eeda';
 
