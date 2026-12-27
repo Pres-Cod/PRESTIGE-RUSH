@@ -58,6 +58,22 @@ const MODALS = ['modal-shop', 'modal-awards'];
 const CLOSE_LINES = ['Dhanai bachyo!', 'Khatra!', 'Close call!', 'Babal move!'];
 // What a driver shouts out of the window when you cut past: change it here and in i18n.js
 const DRIVER_SHOUT = 'Oi, dekhdainas?!';
+// Things the animals think as you skim past, and what the rivals call out: translated in i18n.js
+const QUIPS = {
+  cow: ['Moo? This is my road.', "Slow down, I'm on lunch break."],
+  dog: ['Woof! Nice carpet!', 'Take me with you!'],
+  monkey: ['Got any momos?', 'Do a flip!'],
+  langur: ['Got any momos?', 'Do a flip!'],
+};
+const BANTER = ['Eat my dust!', 'My grandma flies faster!', 'See you at the momo shop!'];
+// The end screen teases you about whatever you flew into
+const TEASE = {
+  cow: 'A cow stopped you. She did not even notice.',
+  dog: 'The dog says sorry. (He is not sorry.)',
+  monkey: 'The monkeys are still laughing.',
+  langur: 'The monkeys are still laughing.',
+};
+const teaseFor = (kind) => TEASE[kind] || (VEHICLES.includes(kind) ? 'You hugged a truck. The truck was not ready.' : pick(['Good carpet. Bad parking.', 'Next time, try going around it.', ...CRASH_LINES]));
 const CRASH_LINES = ['Ek choti feri!', 'So close, dai!', 'Chiya break, then rematch.', 'One more run?'];
 
 const $ = (id) => document.getElementById(id);
@@ -217,6 +233,7 @@ class CarpetRush {
       nextRow: 48, nextPower: 150, rows: 0, openLane: 0,
       tries: TRIES, revived: false, counted: false, banked: 0, flown: 0, unlocked: [],
       rivals: [], result: null, prize: 0, won: false,
+      nextPinch: 0, nextBanter: 0, crashedInto: '',
       letter: null, nextLetter: 60, spelled: false, crashLeft: 0, overFor: 0,
     });
   }
@@ -301,7 +318,7 @@ class CarpetRush {
     $('toast').hidden = $('hint').hidden = $('shout').hidden = true;
     saveProgress(p);
 
-    this.summary = { score, isBest, place, prize, line: isBest ? 'New personal best. Dami!' : pick(CRASH_LINES) };
+    this.summary = { score, isBest, place, prize, line: isBest ? 'New personal best. Dami!' : teaseFor(this.crashedInto) };
     this._renderOver();
     this._show('overlay-over');
   }
@@ -519,6 +536,7 @@ class CarpetRush {
     if (this.state !== 'playing') return;
     this._pickups(dt);
     this._letters();
+    this._banter();
 
     this._mission('distance', Math.floor(this.dist));
     this._achieve('score', Math.floor(this.score));
@@ -597,6 +615,7 @@ class CarpetRush {
             this.world.releaseObstacle(o.type, o.mesh);
             return false;
           } else {
+            this.crashedInto = o.kind;
             this.crash();
             return true;
           }
@@ -605,6 +624,7 @@ class CarpetRush {
 
       if (!o.passed && z > 0 - half) {
         const mine = this.lane === o.lane;
+        if (!mine && !turbo) this._pinch(o);
         if (mine && z > half && o.type !== 'truck') {
           o.passed = true;
           if (this.safe <= 0 && !turbo) {
@@ -787,16 +807,46 @@ class CarpetRush {
 
   // A speech bubble from the driver, with a blast of the horn
   _shout(o) {
-    if (!VEHICLES.includes(o.kind)) return;
-    const pt = this.world.project(o.lane * LANE_W, 3.1, -2.5);
+    if (VEHICLES.includes(o.kind)) {
+      this._say(t(DRIVER_SHOUT), o.lane * LANE_W, 3.1, -2.5);
+      this.sound.horn();
+    } else if (QUIPS[o.kind]) this._say(t(pick(QUIPS[o.kind])), o.lane * LANE_W, 2.3, -2.5);
+  }
+
+  // A speech bubble over something in the street
+  _say(text, x, y, z) {
+    const pt = this.world.project(x, y, z);
     const el = $('shout');
-    el.textContent = t(DRIVER_SHOUT);
-    el.style.left = `${clamp(pt.x, 84, window.innerWidth - 84)}px`;
-    el.style.top = `${clamp(pt.y, 150, window.innerHeight - 120)}px`;
+    el.textContent = text;
     el.hidden = false;
-    this.sound.horn();
+    // Keep all of it on the screen, whatever its length
+    const half = el.offsetWidth / 2 + 10;
+    el.style.left = `${clamp(pt.x, half, Math.max(half, window.innerWidth - half))}px`;
+    el.style.top = `${clamp(pt.y, 150, window.innerHeight - 120)}px`;
     clearTimeout(this.shoutTimer);
-    this.shoutTimer = setTimeout(() => (el.hidden = true), 1300);
+    this.shoutTimer = setTimeout(() => (el.hidden = true), 1500);
+  }
+
+  // Monkeys help themselves to a momo now and then as you squeeze past
+  _pinch(o) {
+    if (!['monkey', 'langur'].includes(o.kind) || this.runMomos < 5 || this.dist < this.nextPinch || Math.abs(this.lane - o.lane) !== 1) return false;
+    this.nextPinch = this.dist + 260;
+    this.runMomos--;
+    this._say(t('Thanks for the momo!'), o.lane * LANE_W, 2.3, -2.5);
+    this._popup('-1 🥟', 'pop-red');
+    return true;
+  }
+
+  // Whoever has just gone past has something to say about it
+  _banter() {
+    for (const b of this.rivals) {
+      const ahead = b.dist > this.dist;
+      if (b.wasAhead === false && ahead && !b.out && this.dist > 60 && this.dist > this.nextBanter) {
+        this.nextBanter = this.dist + 200;
+        this._say(`${t(b.name)}: ${t(pick(BANTER))}`, b.x, 3, -3);
+      }
+      b.wasAhead = ahead;
+    }
   }
 
   _nextToast() {

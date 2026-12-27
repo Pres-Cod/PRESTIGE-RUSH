@@ -835,6 +835,23 @@ const NEPALI = {
   'High Flyer': 'उच्च उडान', 'Wall to Wall': 'भित्तादेखि भित्ता', 'Momo Lover': 'मम प्रेमी', 'Rug Hopper': 'गलैंचा उफ्रने', 'Marigold Bow': 'सयपत्री नमन',
   'Khatra Player': 'खत्रा खेलाडी', 'Combo Weaver': 'कम्बो बुनकर', 'Chiya Power': 'चियाको शक्ति', 'Power Shopper': 'पावर सङ्कलक',
   'Trusted Installer': 'भरपर्दो कालिगड', 'Nepal Explorer': 'नेपाल यात्री',
+  // Jokes
+  'Moo? This is my road.': 'म्बाँ? यो मेरो बाटो हो।',
+  "Slow down, I'm on lunch break.": 'बिस्तारै, म खाजा खाँदै छु।',
+  'Woof! Nice carpet!': 'भौ भौ! राम्रो कार्पेट!',
+  'Take me with you!': 'मलाई पनि लैजाऊ!',
+  'Got any momos?': 'मम छ?',
+  'Do a flip!': 'एक पल्टी मार!',
+  'Thanks for the momo!': 'ममको लागि धन्यवाद!',
+  'Eat my dust!': 'मेरो धुलो खाऊ!',
+  'My grandma flies faster!': 'मेरी हजुरआमा छिटो उड्नुहुन्छ!',
+  'See you at the momo shop!': 'मम पसलमा भेटौंला!',
+  'A cow stopped you. She did not even notice.': 'गाईले रोक्यो। उसलाई थाहै भएन।',
+  'You hugged a truck. The truck was not ready.': 'तपाईंले गाडीलाई अँगालो हाल्नुभयो। गाडी तयार थिएन।',
+  'The dog says sorry. (He is not sorry.)': 'कुकुरले माफी माग्यो। (मनैदेखि होइन।)',
+  'The monkeys are still laughing.': 'बाँदरहरू अझै हाँसिरहेका छन्।',
+  'Good carpet. Bad parking.': 'कार्पेट राम्रो। पार्किङ नराम्रो।',
+  'Next time, try going around it.': 'अर्को पटक छेउबाट जानुहोस् है।',
   // Carpets
   'Your carpet': 'तपाईंको कार्पेट', 'Fly through Nepal. Win the race!': 'नेपाल घुम्दै उड्नुहोस्। दौड जित्नुहोस्!',
   'Prestige Royal': 'प्रेस्टिज रोयल', 'Everest Gold': 'सगरमाथा सुन', 'Dashain Crimson': 'दसैं रातो', 'Phewa Teal': 'फेवा नीलो', 'Dhaka Heritage': 'ढाका सम्पदा', 'Tihar Lights': 'तिहार झिलिमिली',
@@ -3885,7 +3902,8 @@ const W = 512;
 const H = 768;
 const DEVANAGARI = '"Kohinoor Devanagari", "Noto Sans Devanagari", Mangal, sans-serif';
 const SHOPS = [['मम घर', '#b5352f'], ['चिया पसल', '#2f6b45'], ['Guest House', '#1f4f8a'], ['Trekking Gear', '#c2701c'], ['पुस्तक पसल', '#5a2f6b'], ['Thakali Kitchen', '#8e2437'],
-  ['Pashmina House', '#23566b'], ['किराना पसल', '#7a5a1e'], ['Momo Corner', '#a8402a'], ['Himal Travels', '#255f8c'], ['सुनचाँदी पसल', '#6b2434'], ['Coffee & Lassi', '#4b3a2a']];
+  ['Pashmina House', '#23566b'], ['किराना पसल', '#7a5a1e'], ['Momo Corner', '#a8402a'], ['Himal Travels', '#255f8c'], ['सुनचाँदी पसल', '#6b2434'], ['Coffee & Lassi', '#4b3a2a'],
+  ['Slow Wi-Fi Cafe', '#1f5a4a'], ['Yeti Barber', '#355c8c'], ['Almost Open', '#8a3f2a']];
 
 // Draws colour and height together, then returns a finished wall material
 function facade(draw, roughness = 0.88) {
@@ -5206,6 +5224,10 @@ class GameWorld {
     topi.rotation.z = -0.07;
     figure.add(topi);
     this.rider.add(...bake(figure).children.slice());
+    // The topi stays loose, so it can fly off in a crash
+    this.topi = this.rider.children.find((m) => m.material === topiMat);
+    this.topi.geometry.translate(0, -1.035, 0);
+    this.topi.position.y = 1.035;
     this.arms = [-1, 1].map((side) => {
       const arm = new THREE.Group();
       const upper = new THREE.Group();
@@ -5665,6 +5687,10 @@ class GameWorld {
     this.heroBody.rotation.z = s.crashed ? this.heroBody.rotation.z + dt * 7 : -s.lean * 0.42;
     this.heroBody.rotation.y = -s.lean * 0.25;
     this.heroBody.rotation.x = s.crashed ? -0.5 : Math.max(-0.3, Math.min(0.35, s.vy * 0.025));
+    this.hatTime = s.crashed ? (this.hatTime || 0) + dt : 0;
+    const up = this.hatTime;
+    this.topi.position.set(up * 0.5, 1.035 + up * 4.6 - up * up * 3.6, up * 0.7);
+    this.topi.rotation.set(up * 9, 0, up * 5);
     const squash = s.ducking ? 0.5 : 1;
     this.rider.scale.y += (squash - this.rider.scale.y) * Math.min(1, dt * 22);
     // The rider's weight lags behind the carpet: swings out in turns, sinks on landing
@@ -5854,6 +5880,22 @@ const MODALS = ['modal-shop', 'modal-awards'];
 const CLOSE_LINES = ['Dhanai bachyo!', 'Khatra!', 'Close call!', 'Babal move!'];
 // What a driver shouts out of the window when you cut past: change it here and in i18n.js
 const DRIVER_SHOUT = 'Oi, dekhdainas?!';
+// Things the animals think as you skim past, and what the rivals call out: translated in i18n.js
+const QUIPS = {
+  cow: ['Moo? This is my road.', "Slow down, I'm on lunch break."],
+  dog: ['Woof! Nice carpet!', 'Take me with you!'],
+  monkey: ['Got any momos?', 'Do a flip!'],
+  langur: ['Got any momos?', 'Do a flip!'],
+};
+const BANTER = ['Eat my dust!', 'My grandma flies faster!', 'See you at the momo shop!'];
+// The end screen teases you about whatever you flew into
+const TEASE = {
+  cow: 'A cow stopped you. She did not even notice.',
+  dog: 'The dog says sorry. (He is not sorry.)',
+  monkey: 'The monkeys are still laughing.',
+  langur: 'The monkeys are still laughing.',
+};
+const teaseFor = (kind) => TEASE[kind] || (VEHICLES.includes(kind) ? 'You hugged a truck. The truck was not ready.' : pick(['Good carpet. Bad parking.', 'Next time, try going around it.', ...CRASH_LINES]));
 const CRASH_LINES = ['Ek choti feri!', 'So close, dai!', 'Chiya break, then rematch.', 'One more run?'];
 
 const $ = (id) => document.getElementById(id);
@@ -6013,6 +6055,7 @@ class CarpetRush {
       nextRow: 48, nextPower: 150, rows: 0, openLane: 0,
       tries: TRIES, revived: false, counted: false, banked: 0, flown: 0, unlocked: [],
       rivals: [], result: null, prize: 0, won: false,
+      nextPinch: 0, nextBanter: 0, crashedInto: '',
       letter: null, nextLetter: 60, spelled: false, crashLeft: 0, overFor: 0,
     });
   }
@@ -6097,7 +6140,7 @@ class CarpetRush {
     $('toast').hidden = $('hint').hidden = $('shout').hidden = true;
     saveProgress(p);
 
-    this.summary = { score, isBest, place, prize, line: isBest ? 'New personal best. Dami!' : pick(CRASH_LINES) };
+    this.summary = { score, isBest, place, prize, line: isBest ? 'New personal best. Dami!' : teaseFor(this.crashedInto) };
     this._renderOver();
     this._show('overlay-over');
   }
@@ -6315,6 +6358,7 @@ class CarpetRush {
     if (this.state !== 'playing') return;
     this._pickups(dt);
     this._letters();
+    this._banter();
 
     this._mission('distance', Math.floor(this.dist));
     this._achieve('score', Math.floor(this.score));
@@ -6393,6 +6437,7 @@ class CarpetRush {
             this.world.releaseObstacle(o.type, o.mesh);
             return false;
           } else {
+            this.crashedInto = o.kind;
             this.crash();
             return true;
           }
@@ -6401,6 +6446,7 @@ class CarpetRush {
 
       if (!o.passed && z > 0 - half) {
         const mine = this.lane === o.lane;
+        if (!mine && !turbo) this._pinch(o);
         if (mine && z > half && o.type !== 'truck') {
           o.passed = true;
           if (this.safe <= 0 && !turbo) {
@@ -6583,16 +6629,46 @@ class CarpetRush {
 
   // A speech bubble from the driver, with a blast of the horn
   _shout(o) {
-    if (!VEHICLES.includes(o.kind)) return;
-    const pt = this.world.project(o.lane * LANE_W, 3.1, -2.5);
+    if (VEHICLES.includes(o.kind)) {
+      this._say(t(DRIVER_SHOUT), o.lane * LANE_W, 3.1, -2.5);
+      this.sound.horn();
+    } else if (QUIPS[o.kind]) this._say(t(pick(QUIPS[o.kind])), o.lane * LANE_W, 2.3, -2.5);
+  }
+
+  // A speech bubble over something in the street
+  _say(text, x, y, z) {
+    const pt = this.world.project(x, y, z);
     const el = $('shout');
-    el.textContent = t(DRIVER_SHOUT);
-    el.style.left = `${clamp(pt.x, 84, window.innerWidth - 84)}px`;
-    el.style.top = `${clamp(pt.y, 150, window.innerHeight - 120)}px`;
+    el.textContent = text;
     el.hidden = false;
-    this.sound.horn();
+    // Keep all of it on the screen, whatever its length
+    const half = el.offsetWidth / 2 + 10;
+    el.style.left = `${clamp(pt.x, half, Math.max(half, window.innerWidth - half))}px`;
+    el.style.top = `${clamp(pt.y, 150, window.innerHeight - 120)}px`;
     clearTimeout(this.shoutTimer);
-    this.shoutTimer = setTimeout(() => (el.hidden = true), 1300);
+    this.shoutTimer = setTimeout(() => (el.hidden = true), 1500);
+  }
+
+  // Monkeys help themselves to a momo now and then as you squeeze past
+  _pinch(o) {
+    if (!['monkey', 'langur'].includes(o.kind) || this.runMomos < 5 || this.dist < this.nextPinch || Math.abs(this.lane - o.lane) !== 1) return false;
+    this.nextPinch = this.dist + 260;
+    this.runMomos--;
+    this._say(t('Thanks for the momo!'), o.lane * LANE_W, 2.3, -2.5);
+    this._popup('-1 🥟', 'pop-red');
+    return true;
+  }
+
+  // Whoever has just gone past has something to say about it
+  _banter() {
+    for (const b of this.rivals) {
+      const ahead = b.dist > this.dist;
+      if (b.wasAhead === false && ahead && !b.out && this.dist > 60 && this.dist > this.nextBanter) {
+        this.nextBanter = this.dist + 200;
+        this._say(`${t(b.name)}: ${t(pick(BANTER))}`, b.x, 3, -3);
+      }
+      b.wasAhead = ahead;
+    }
   }
 
   _nextToast() {

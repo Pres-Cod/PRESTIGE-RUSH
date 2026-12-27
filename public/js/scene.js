@@ -568,6 +568,10 @@ export class GameWorld {
     topi.rotation.z = -0.07;
     figure.add(topi);
     this.rider.add(...bake(figure).children.slice());
+    // The topi stays loose, so it can fly off in a crash
+    this.topi = this.rider.children.find((m) => m.material === topiMat);
+    this.topi.geometry.translate(0, -1.035, 0);
+    this.topi.position.y = 1.035;
     this.arms = [-1, 1].map((side) => {
       const arm = new THREE.Group();
       const upper = new THREE.Group();
@@ -1027,6 +1031,10 @@ export class GameWorld {
     this.heroBody.rotation.z = s.crashed ? this.heroBody.rotation.z + dt * 7 : -s.lean * 0.42;
     this.heroBody.rotation.y = -s.lean * 0.25;
     this.heroBody.rotation.x = s.crashed ? -0.5 : Math.max(-0.3, Math.min(0.35, s.vy * 0.025));
+    this.hatTime = s.crashed ? (this.hatTime || 0) + dt : 0;
+    const up = this.hatTime;
+    this.topi.position.set(up * 0.5, 1.035 + up * 4.6 - up * up * 3.6, up * 0.7);
+    this.topi.rotation.set(up * 9, 0, up * 5);
     const squash = s.ducking ? 0.5 : 1;
     this.rider.scale.y += (squash - this.rider.scale.y) * Math.min(1, dt * 22);
     // The rider's weight lags behind the carpet: swings out in turns, sinks on landing

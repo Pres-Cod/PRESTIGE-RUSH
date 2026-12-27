@@ -10,7 +10,8 @@ const W = 512;
 const H = 768;
 const DEVANAGARI = '"Kohinoor Devanagari", "Noto Sans Devanagari", Mangal, sans-serif';
 const SHOPS = [['मम घर', '#b5352f'], ['चिया पसल', '#2f6b45'], ['Guest House', '#1f4f8a'], ['Trekking Gear', '#c2701c'], ['पुस्तक पसल', '#5a2f6b'], ['Thakali Kitchen', '#8e2437'],
-  ['Pashmina House', '#23566b'], ['किराना पसल', '#7a5a1e'], ['Momo Corner', '#a8402a'], ['Himal Travels', '#255f8c'], ['सुनचाँदी पसल', '#6b2434'], ['Coffee & Lassi', '#4b3a2a']];
+  ['Pashmina House', '#23566b'], ['किराना पसल', '#7a5a1e'], ['Momo Corner', '#a8402a'], ['Himal Travels', '#255f8c'], ['सुनचाँदी पसल', '#6b2434'], ['Coffee & Lassi', '#4b3a2a'],
+  ['Slow Wi-Fi Cafe', '#1f5a4a'], ['Yeti Barber', '#355c8c'], ['Almost Open', '#8a3f2a']];
 
 // Draws colour and height together, then returns a finished wall material
 function facade(draw, roughness = 0.88) {
