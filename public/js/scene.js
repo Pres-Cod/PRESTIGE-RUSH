@@ -12,6 +12,7 @@ import {
   createRunnerTexture,
 } from './textures.js';
 import { hasPhoto, photoMaterial } from './photos.js';
+import { Lens } from './lens.js';
 import { garment, taper, lump, personHead } from './people.js';
 import { paintCarpet, plainDesign } from './design.js';
 import {
@@ -100,7 +101,8 @@ export class GameWorld {
     this.zoneMix = 0;
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.lens = new Lens(this.renderer);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.enabled = true;
@@ -594,12 +596,19 @@ export class GameWorld {
       const side = this.carpetSide.clone();
       const kurta = this.kurta.clone();
       const swap = new Map([[this.carpetTop, top], [this.carpetSide, side], [this.kurta, kurta]]);
-      const own = (m) => swap.get(m) || m;
+      // See-through, so a rival never hides the road. Each has its own copy of every material.
+      const own = (m) => {
+        if (!swap.has(m)) swap.set(m, m.clone());
+        const ghost = swap.get(m);
+        ghost.transparent = true;
+        ghost.opacity = 0.5;
+        return ghost;
+      };
       const body = this.heroBody.clone();
       body.traverse((o) => {
         if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
       });
-      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0.8, depthWrite: false }));
       tag.scale.set(1.7, 0.53, 1);
       tag.position.y = 1.75;
       const group = new THREE.Group();
@@ -862,6 +871,7 @@ export class GameWorld {
     this.baseFov = this.portrait ? 66 : 55;
     this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
+    this.lens.resize();
   }
 
   // On slower devices, trade sharpness and then shadows for an even frame rate
@@ -873,7 +883,10 @@ export class GameWorld {
     this.saving = (this.saving || 0) + 1;
     this.settled = 0;
     this.pacing = 1 / 60;
+    // First the contact shading, then shadows and the lens, then sharpness again
+    if (this.saving === 1) this.lens.shading = false;
     if (this.saving === 2) {
+      this.lens.on = false;
       this.renderer.shadowMap.enabled = false;
       this.sun.castShadow = false;
     } else this.renderer.setPixelRatio(Math.min(this.renderer.getPixelRatio(), this.saving === 1 ? 1.25 : 0.85));
@@ -1048,6 +1061,8 @@ export class GameWorld {
       mesh.instanceMatrix.needsUpdate = true;
     }
 
+    // Name tags fade while there are memory carpets to read behind them
+    for (const r of this.rivals) r.tag.material.opacity += ((s.gates.length ? 0.15 : 0.8) - r.tag.material.opacity) * Math.min(1, dt * 5);
     this.gateSets.forEach((set, k) => {
       const gate = s.gates.find((g) => g.set === k);
       for (const c of set) {
@@ -1109,6 +1124,8 @@ export class GameWorld {
     this.roll = (this.roll || 0) + (s.lean * 0.028 - (this.roll || 0)) * Math.min(1, dt * 5);
     c.rotateZ(-this.roll);
     this.sky.position.copy(c.position);
-    this.renderer.render(this.scene, c);
+    const streak = s.paused ? 0 : s.turbo ? 0.11 : Math.max(0, s.speed - 10) * 0.0028;
+    this.rush = (this.rush || 0) + (streak - (this.rush || 0)) * Math.min(1, dt * 4);
+    this.lens.render(this.scene, c, t, this.rush);
   }
 }

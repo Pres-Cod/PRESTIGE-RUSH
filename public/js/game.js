@@ -452,6 +452,7 @@ class CarpetRush {
       return true;
     }
     if (r.placed >= r.asks.length || s < r.nextGate || this.gates.length >= GATE_SETS) return false;
+    s += v; // open road first, so nothing hides the three carpets
     const ask = r.asks[r.placed];
     const { options, designs, doubt } = askPart(this.progress.mind, ask, r.placed);
     const set = r.placed % GATE_SETS;

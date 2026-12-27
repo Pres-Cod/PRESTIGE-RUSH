@@ -1,6 +1,7 @@
 // Things and people along the pavement: parked motorbikes, stalls, prayer wheels and walkers.
 import * as THREE from 'three';
 import { bake, mat, mesh, paint } from './nepal.js';
+import { scanned } from './scans.js';
 import { garment, taper, lump, personHand, personHead } from './people.js';
 import { createDhakaTexture } from './textures.js';
 
@@ -96,8 +97,25 @@ export function makeRoadside() {
     return bake(g);
   };
 
-  const stock = [bikes(), bikes(), bikes(), stall(0xc03a34), stall(0x2e6f9c), stall(0xd9a02e), stall(0x3d7a4a), wheelsWall(), wheelsWall(), wheelsWall(), teaStall(), teaStall(), teaStall(), sacks(), sacks(), sacks(), motorbike(0xa3242a), motorbike(0x274f8f)].map((g) => g);
-  return stock.map((g, i) => (i > 15 ? bake(g) : g));
+  // Corners of the street made from scanned objects
+  const gather = (...things) => {
+    const g = new THREE.Group();
+    g.add(...things);
+    return bake(g);
+  };
+  const lean = (m, tilt) => {
+    m.rotation.set(0, Math.PI / 2, 0);
+    m.rotateX(tilt);
+    return m;
+  };
+  const yard = () => gather(scanned('barrel', 0.1, 0, -0.75, 0.4), scanned('barrel', 0.15, 0, 0, 2.1), scanned('barrel', -0.45, 0, -0.35, 4), lean(scanned('tyre', -0.1, 0, 0.75, 0, 1.15), 0.25), lean(scanned('tyre', 0.12, 0, 0.8, 0, 1.15), 0.2));
+  const potter = () => gather(...[[-0.4, -1.2, 1.5], [0.1, -1.1, 1.9], [-0.35, -0.65, 1.2], [0.2, -0.45, 1.6], [-0.45, 0.95, 1.7], [0.05, 1.15, 1.4]].map(([x, z, s], k) => scanned('planter', x, 0, z, k, s)),
+    scanned('crate', 0, 0, 0.3, 0, 0.95), ...[-0.05, 0.3, 0.62].map((z, k) => scanned('brasspot', 0, 0.44, z, k * 2, 0.95)));
+  const seats = () => gather(scanned('bench', 0.1, 0, -0.5, -Math.PI / 2, 1.1), scanned('chair', 0, 0, 0.75, -1.2), scanned('stool', -0.45, 0, 0.25, 0.3, 0.8), scanned('brasspot', -0.45, 0.46, 0.25, 0, 0.6), scanned('planter', 0.1, 0, -1.45, 0, 1.7));
+  const builders = () => gather(...[[0, 0, 0, 0], [0, 0, 0.52, 0.1], [0.02, 0.17, 0.05, 0.15], [0, 0.17, 0.5, -0.1], [0, 0.34, 0.28, 0.2]].map(([x, y, z, a]) => scanned('cement', x, y, z, Math.PI / 2 + a, 1)), scanned('crate', 0.1, 0, -0.95, 0.2), scanned('crate', 0.1, 0.45, -0.9, -0.1, 0.9), scanned('barrel', -0.05, 0, 1.25, 1));
+
+  const stock = [yard(), yard(), potter(), potter(), potter(), seats(), seats(), seats(), builders(), builders(), bikes(), bikes(), bikes(), stall(0xc03a34), stall(0x2e6f9c), stall(0xd9a02e), stall(0x3d7a4a), wheelsWall(), wheelsWall(), wheelsWall(), teaStall(), teaStall(), teaStall(), sacks(), sacks(), sacks(), motorbike(0xa3242a), motorbike(0x274f8f)];
+  return stock.map((g, i) => (i > 25 ? bake(g) : g));
 }
 
 // Someone out walking: legs and arms swing, clothes differ from person to person

@@ -10,6 +10,15 @@ const PHOTO_FILES = {
   rock: './assets/photos/rock-d.jpg', rockN: './assets/photos/rock-n.jpg',
   stone: './assets/photos/stone-d.jpg', plaster: './assets/photos/plaster-d.jpg', cracked: './assets/photos/cracked-d.jpg',
   grass: './assets/photos/grass-d.jpg', bark: './assets/photos/bark-d.jpg',
+  barrelScan: './assets/photos/scan-barrel.jpg',
+  planterScan: './assets/photos/scan-planter.jpg',
+  benchScan: './assets/photos/scan-bench.jpg',
+  cementScan: './assets/photos/scan-cement.jpg',
+  tyreScan: './assets/photos/scan-tyre.jpg',
+  chairScan: './assets/photos/scan-chair.jpg',
+  brasspotScan: './assets/photos/scan-brasspot.jpg',
+  crateScan: './assets/photos/scan-crate.jpg',
+  stoolScan: './assets/photos/scan-stool.jpg',
   daySky: './assets/photos/day-sky.jpg', duskSky: './assets/photos/dusk-sky.jpg',
 };
 const photos = {};
