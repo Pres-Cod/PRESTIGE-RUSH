@@ -167,24 +167,27 @@ class CarpetRush {
       }
     });
 
-    // Swipes fire as soon as the finger has moved far enough; one drag can chain moves
+    // A swipe acts as soon as the finger has moved far enough, and moves one lane however long it is.
+    // Without lifting, only a clear turn in another direction counts as a second move.
     const canvas = $('game-canvas');
     let from = null;
     canvas.addEventListener('pointerdown', (e) => {
       this.sound.unlock();
-      from = { x: e.clientX, y: e.clientY, used: false };
+      from = { id: e.pointerId, x: e.clientX, y: e.clientY, done: '' };
       canvas.setPointerCapture(e.pointerId);
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (!from) return;
+      if (from?.id !== e.pointerId) return;
       const dx = e.clientX - from.x;
       const dy = e.clientY - from.y;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
-      this.act(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down');
-      from = { x: e.clientX, y: e.clientY, used: true };
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < (from.done ? 48 : 26)) return;
+      const dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+      if (dir !== from.done) this.act(dir);
+      Object.assign(from, { x: e.clientX, y: e.clientY, done: dir });
     });
-    canvas.addEventListener('pointerup', () => {
-      if (from && !from.used) this.act('up'); // a plain tap jumps
+    canvas.addEventListener('pointerup', (e) => {
+      if (from?.id !== e.pointerId) return;
+      if (!from.done) this.act('up'); // a plain tap jumps
       from = null;
     });
     canvas.addEventListener('pointercancel', () => (from = null));
