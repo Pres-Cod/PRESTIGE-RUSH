@@ -380,9 +380,9 @@ class CarpetRush {
       if (roll < wall) row = ['low', 'low', 'low'];
       else if (roll < wall * 2) row = ['high', 'high', 'high'];
       else {
-        // Usually one thing to avoid, sometimes two, and always a completely free lane
+        // One or two things to avoid, and always a completely free lane
         row = ['free', 'free', 'free'];
-        const count = Math.random() < 0.15 + hard * 0.35 ? 2 : 1;
+        const count = Math.random() < 0.6 + hard * 0.05 ? 2 : 1;
         for (const i of shuffle([0, 1, 2]).slice(0, count)) row[i] = pick(['truck', 'low', 'high']);
       }
     }
@@ -396,7 +396,7 @@ class CarpetRush {
     });
 
     const v = this._cruise(s);
-    const rest = this.tutorial && this.rows <= 3 ? 2 : 1.75 - hard * 0.4;
+    const rest = this.tutorial && this.rows <= 3 ? 2 : 1.48 - hard * 0.31;
     const gap = v * rest;
 
     // Momos mark a line through the row
