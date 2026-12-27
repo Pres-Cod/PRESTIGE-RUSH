@@ -51,7 +51,7 @@ const PLACES = ['1st', '2nd', '3rd'];
 const MODALS = ['modal-shop', 'modal-awards'];
 const CLOSE_LINES = ['Dhanai bachyo!', 'Khatra!', 'Close call!', 'Babal move!'];
 // What a driver shouts out of the window when you cut past: change it here and in i18n.js
-const DRIVER_SHOUT = 'Maa chikni!';
+const DRIVER_SHOUT = 'Oi, dekhdainas?!';
 const CRASH_LINES = ['Ek choti feri!', 'So close, dai!', 'Chiya break, then rematch.', 'One more run?'];
 
 const $ = (id) => document.getElementById(id);
@@ -1065,3 +1065,4 @@ class CarpetRush {
 }
 
 new CarpetRush();
+window.gameReady();

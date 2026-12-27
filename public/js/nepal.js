@@ -21,6 +21,26 @@ export function paint(w, h, draw) {
   return map;
 }
 
+// One breeze for the whole street. Cloth hangs from its top edge ('hang') or a pole ('fly'); trees sway from the ground.
+export const breeze = { value: 0 };
+export function windy(material, kind, amount) {
+  const free = { hang: '(1.0 - uv.y)', fly: 'uv.x', tree: 'max(0.0, position.y - 1.0) * 0.25' }[kind];
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uBreeze = breeze;
+    shader.vertexShader = `uniform float uBreeze;\n${shader.vertexShader}`.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      float gust = 0.65 + 0.35 * sin(uBreeze * 0.7 + position.z * 0.15);
+      float loose = ${free} * ${amount.toFixed(3)} * gust;
+      ${kind === 'tree'
+        ? 'transformed.xz += vec2(sin(uBreeze * 1.3 + position.z), cos(uBreeze * 1.1 + position.x)) * loose + sin(uBreeze * 4.0 + position.yz * 3.0) * loose * 0.2;'
+        : 'transformed += normal * loose * (sin(uBreeze * 3.4 + position.x * 3.0 + position.y * 4.0 + position.z * 3.0) + 0.4 * sin(uBreeze * 7.1 + position.y * 9.0 + position.x * 5.0));'}`
+    );
+  };
+  material.customProgramCacheKey = () => `breeze-${kind}-${amount}`;
+  return material;
+}
+
 // Merge a group's meshes into one per material, so a detailed model costs only a few draw calls
 export function bake(group) {
   group.updateMatrixWorld(true);
@@ -91,10 +111,10 @@ function pineGeometry() {
 
 export function makeNature() {
   const bark = mat(0x4b382b, 0.95);
-  const leaves = mat(0xffffff, 0.95, { vertexColors: true });
+  const leaves = windy(mat(0xffffff, 0.95, { vertexColors: true }), 'tree', 0.12);
   const broad = canopy(0x1c3317, 0x5f7f35);
   const rhododendron = canopy(0x1b3018, 0x4c6b30, 0xc22a3c); // lali gurans, the national flower
-  const needles = mat(0x2c4a35, 0.95);
+  const needles = windy(mat(0x2c4a35, 0.95), 'tree', 0.07);
   const pine = pineGeometry();
   const trunk = new THREE.CylinderGeometry(0.14, 0.26, 1, 8);
 
@@ -192,7 +212,7 @@ export function makeStupa() {
 
   // Prayer flags from the spire down to the base
   const colours = [0x2a69b8, 0xf8f5ef, 0xd13b40, 0x2e8b57, 0xf2c138].map(
-    (c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })
+    (c) => windy(new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }), 'hang', 0.12)
   );
   const flag = new THREE.PlaneGeometry(0.34, 0.3);
   for (const [dx, dz] of [[3.4, 3.4], [-3.4, 3.4]]) {
@@ -289,9 +309,11 @@ export function makeCouple() {
   man.position.x = -0.36;
   woman.position.x = 0.36;
   woman.scale.setScalar(0.94);
+  man.updateMatrixWorld(true);
+  woman.updateMatrixWorld(true);
   const g = new THREE.Group();
-  g.add(man, woman);
-  return bake(g);
+  g.add(bake(man), bake(woman));
+  return g;
 }
 
 // Kathmandu's tangled street wires, one 25 m stretch at a time

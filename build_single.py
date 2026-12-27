@@ -1,5 +1,5 @@
 """Pack public/ into one self-contained page: dist/index.html (three.js loads from a CDN)."""
-import base64, pathlib, re
+import base64, hashlib, json, pathlib, re
 
 root = pathlib.Path(__file__).parent
 pub = root / 'public'
@@ -11,7 +11,15 @@ for name in ['audio', 'i18n', 'progress', 'design', 'rivals', 'textures', 'art',
 logo = 'data:image/png;base64,' + base64.b64encode((pub / 'assets/prestige-logo.png').read_bytes()).decode()
 js = '\n'.join(code).replace("loadImg('./assets/prestige-logo.png')", "loadImg(document.querySelector('.brand-logo').src)")
 
-html = (pub / 'index.html').read_text()
+# Stamp the multi-file version, so browsers never combine files saved from different versions
+page = (pub / 'index.html').read_text()
+stamp = hashlib.sha1(b''.join(p.read_bytes() for p in sorted([*pub.glob('js/*.js'), pub / 'styles.css']))).hexdigest()[:10]
+imports = {'three': './vendor/three.module.min.js', **{f'./js/{p.name}': f'./js/{p.name}?v={stamp}' for p in sorted(pub.glob('js/*.js'))}}
+page = re.sub(r'(<script type="importmap">).*?(</script>)', lambda m: m[1] + json.dumps({'imports': imports}, indent=2) + m[2], page, flags=re.S)
+page = re.sub(r'(js/game\.js|styles\.css)(\?v=\w+)?"', rf'\1?v={stamp}"', page.split('</script>', 1)[0]) + '</script>' + re.sub(r'js/game\.js(\?v=\w+)?"', f'js/game.js?v={stamp}"', page.split('</script>', 1)[1])
+(pub / 'index.html').write_text(page)
+
+html = re.sub(r'(js/game\.js|styles\.css)\?v=\w+', r'\1', page)
 html = re.sub(r'\s*<script type="importmap">.*?</script>', '', html, flags=re.S)
 html = re.sub(r'\s*<link rel="icon"[^>]*>', '', html)
 html = html.replace('<link rel="stylesheet" href="./styles.css" />', '<style>\n' + (pub / 'styles.css').read_text() + '</style>')

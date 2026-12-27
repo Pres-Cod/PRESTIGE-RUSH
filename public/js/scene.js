@@ -26,7 +26,7 @@ import { makeBuildings } from './buildings.js';
 import { makeObstacles } from './obstacles.js';
 import { makeRoadside, makeWalkers } from './roadside.js';
 import { WORD } from './progress.js';
-import { bake, gateTexture, grassMaterial, makeCouple, makeNature, makeShikhara, makeStupa, makeWires, posterTexture } from './nepal.js';
+import { bake, breeze, gateTexture, grassMaterial, makeCouple, makeNature, makeShikhara, makeStupa, makeWires, posterTexture, windy } from './nepal.js';
 
 export const LANE_W = 2.6;
 export const HOVER_Y = 0.9;
@@ -227,6 +227,8 @@ export class GameWorld {
     const oldBrick = brickMaterial('#8f4a35');
 
     this.bannerMat = new THREE.MeshBasicMaterial({ map: createPrestigeBannerTexture(), side: THREE.DoubleSide });
+    this.flagMat = windy(this.bannerMat.clone(), 'fly', 0.16);
+    this.flagMatLeft = windy(this.bannerMat.clone(), 'hang', 0.09);
     this.archMat = new THREE.MeshBasicMaterial({ map: createArchTexture() });
     const awningMat = std(BRAND.crimsonHex, 0.85);
     const navyMat = std(BRAND.navyHex, 0.6);
@@ -375,6 +377,13 @@ export class GameWorld {
       const side = i % 2 ? 1 : -1;
       g.position.x = side * 5.5;
       g.rotation.y = -side * 0.45;
+      const people = g.children;
+      // Each bows in their own time, with a little sway between
+      g.userData.animate = (t) => people.forEach((m, k) => {
+        const bow = Math.max(0, Math.sin(t * 1.1 + i * 2 + k * 0.7) - 0.55) * 0.5;
+        m.rotation.x = bow;
+        m.rotation.z = Math.sin(t * 0.8 + k * 2 + i) * 0.015;
+      });
       place(g, -i * 37 - 14, 150);
       g.userData.far = 65; // too small to see beyond this, so don't draw them
     }
@@ -413,7 +422,7 @@ export class GameWorld {
       const side = i % 2 ? 1 : -1;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 5.4, 8), goldMat);
       pole.position.y = 2.7;
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), this.bannerMat);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2, 14, 5), side > 0 ? this.flagMat : this.flagMatLeft);
       flag.position.set(side * 1.25, 4.6, 0);
       g.add(pole, flag);
       g.position.x = side * 5.1;
@@ -431,8 +440,8 @@ export class GameWorld {
 
     // Prayer flags strung across the street
     const colours = [0x2a69b8, 0xf8f5ef, 0xd13b40, 0x2e8b57, 0xf2c138];
-    const flagMats = colours.map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
-    const flagGeo = new THREE.PlaneGeometry(0.62, 0.72);
+    const flagMats = colours.map((c) => windy(new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }), 'hang', 0.22));
+    const flagGeo = new THREE.PlaneGeometry(0.62, 0.72, 3, 5);
     for (let i = 0; i < 5; i++) {
       const g = new THREE.Group();
       const pts = [];
@@ -591,6 +600,7 @@ export class GameWorld {
     // Nothing on a real street is parked perfectly straight
     const loose = type === 'high' || kind === 'rug' ? 0.05 : len > 5 ? 0.035 : 0.16;
     mesh.rotation.y = (Math.random() - 0.5) * 2 * loose;
+    Object.assign(mesh.userData, { lastX: undefined, gait: 0, facing: (Math.random() - 0.5) * 1.1 });
     return mesh;
   }
 
@@ -765,6 +775,7 @@ export class GameWorld {
     };
     swap(this.runnerMat, createRunnerTexture(img));
     swap(this.bannerMat, createPrestigeBannerTexture(img));
+    this.flagMat.map = this.flagMatLeft.map = this.bannerMat.map;
     swap(this.blimpMat, createBillboardTexture(img));
     swap(this.archMat, createArchTexture(img));
     swap(this.deliveryMat, createDeliveryTexture(img));
@@ -803,10 +814,28 @@ export class GameWorld {
     this.camera.updateProjectionMatrix();
   }
 
+  // On slower devices, trade sharpness and then shadows for an even frame rate
+  _keepSmooth(dt, s) {
+    if (s.paused || dt <= 0) return;
+    this.pacing = (this.pacing ?? 1 / 60) * 0.97 + dt * 0.03;
+    this.settled = (this.settled || 0) + dt;
+    if (this.settled < 2.5 || this.pacing < 1 / 42 || (this.saving || 0) >= 3) return;
+    this.saving = (this.saving || 0) + 1;
+    this.settled = 0;
+    this.pacing = 1 / 60;
+    if (this.saving === 2) {
+      this.renderer.shadowMap.enabled = false;
+      this.sun.castShadow = false;
+    } else this.renderer.setPixelRatio(Math.min(this.renderer.getPixelRatio(), this.saving === 1 ? 1.25 : 0.85));
+    this.resize();
+  }
+
   // s: read-only view of the run, supplied by game.js
   update(dt, s) {
     this.time += dt;
     const t = this.time;
+    breeze.value = t;
+    this._keepSmooth(dt, s);
     const moved = s.moved;
     this.runnerMat.map.offset.y = (this.runnerMat.map.offset.y + moved / RUNNER_TILE) % 1;
     this.runnerMat.normalMap.offset.y = this.runnerMat.map.offset.y * 64;
@@ -825,7 +854,7 @@ export class GameWorld {
       else if (u.z < 14 - u.span) u.z += u.span;
       o.position.z = u.z;
       if (u.far) o.visible = u.z > -u.far;
-      if (u.pace && o.visible) u.animate(t);
+      if (u.animate && o.visible) u.animate(t);
       if (u.views && (wrapped || redress)) u.views(placeAt(s.dist - u.z));
     }
     const border = Math.max(1, Math.ceil((s.dist - 12) / ZONE_LENGTH));
@@ -878,6 +907,16 @@ export class GameWorld {
     this.heroBody.rotation.x = s.crashed ? -0.5 : Math.max(-0.3, Math.min(0.35, s.vy * 0.025));
     const squash = s.ducking ? 0.5 : 1;
     this.rider.scale.y += (squash - this.rider.scale.y) * Math.min(1, dt * 22);
+    // The rider's weight lags behind the carpet: swings out in turns, sinks on landing
+    const follow = Math.min(1, dt * 60);
+    this.sway ??= { x: 0, vx: 0, y: 0, vy: 0 };
+    const w = this.sway;
+    w.vx += ((s.lean * 0.3 - w.x) * 0.09 - w.vx * 0.2) * follow;
+    w.x += w.vx * follow;
+    w.vy += ((Math.max(-0.35, Math.min(0.35, -s.vy * 0.028)) - w.y) * 0.1 - w.vy * 0.22) * follow;
+    w.y += w.vy * follow;
+    this.rider.rotation.set(w.y * 0.8 + Math.sin(t * 2.1) * 0.02, -s.lean * 0.22, w.x + Math.sin(t * 1.7) * 0.02);
+    this.rider.position.y = 0.03 + w.y * 0.12;
     this.arms.forEach((a, i) => {
       const side = i ? 1 : -1;
       const lift = s.vy > 1 || s.turbo ? 2.3 : 0.9 + Math.sin(t * 5 + i) * 0.12;
@@ -909,24 +948,35 @@ export class GameWorld {
       if (!r.group.visible) return;
       r.group.position.set(b.x, b.y + Math.sin(t * 4 + i * 2) * 0.05, z);
       r.body.rotation.set(b.out ? -0.5 : Math.max(-0.3, Math.min(0.35, b.vy * 0.025)), -b.lean * 0.25, b.out ? 2.6 : -b.lean * 0.42);
+      r.rider.rotation.set(-b.vy * 0.018 + Math.sin(t * 2 + i) * 0.02, -b.lean * 0.2, b.lean * 0.24 + Math.sin(t * 1.6 + i * 3) * 0.025);
       r.rider.scale.y += ((b.ducking ? 0.5 : 1) - r.rider.scale.y) * Math.min(1, dt * 22);
     });
 
     for (const o of s.obstacles) {
-      const { animate } = o.mesh.userData;
+      const u = o.mesh.userData;
       let x = o.lane * LANE_W;
-      let pace = 0;
+      let going = 0;
       if (o.from) {
         // Animals wander in from the side and are settled in their lane with over a second to spare
         const settle = Math.max(26, s.speed * 1.15);
         const k = Math.max(0, Math.min(1, (o.s - s.dist - settle) / 34));
-        x += o.from * k;
-        pace = k > 0 && k < 1 ? 1 : 0;
-        const heading = pace ? -Math.sign(o.from) * 1.25 : 0;
-        o.mesh.rotation.y += (heading - o.mesh.rotation.y) * Math.min(1, dt * 7);
+        x += o.from * k * k * (3 - 2 * k);
+        going = k > 0.02 && k < 0.98 ? 1 : 0;
+        const heading = going ? -Math.sign(o.from) * 1.2 : u.facing;
+        o.mesh.rotation.y += (heading - o.mesh.rotation.y) * Math.min(1, dt * 5);
       }
-      animate?.(t + o.s, pace || (o.from ? 0.35 : 0));
-      o.mesh.position.set(x, 0, s.dist - o.s);
+      if (u.animate) {
+        // Stride length sets the leg speed, so feet do not skate
+        const step = u.lastX === undefined ? 0 : Math.abs(x - u.lastX);
+        u.lastX = x;
+        u.stride = (u.stride || 0) + Math.min(step / (o.kind === 'cow' ? 1.5 : 1.15), dt * 3.4);
+        u.gait = (u.gait || 0) + (going - (u.gait || 0)) * Math.min(1, dt * 6);
+        u.animate(t, u.gait, u.stride);
+      }
+      // Engines tick over while they wait
+      const shake = u.engine ? Math.sin(t * 47 + o.s) * 0.006 * u.engine : 0;
+      if (u.engine) o.mesh.rotation.z = Math.sin(t * 2.3 + o.s) * 0.004 + shake * 0.5;
+      o.mesh.position.set(x, shake, s.dist - o.s);
       o.mesh.visible = true;
     }
 
@@ -999,6 +1049,9 @@ export class GameWorld {
     this.aim = (this.aim ?? drop) + (drop - (this.aim ?? drop)) * Math.min(1, dt * 4);
     c.position.z += this.aim * 0.35;
     c.lookAt(s.x * 0.8, (this.portrait ? 1.4 : 1.7) - this.aim, -9);
+    // Bank gently into turns
+    this.roll = (this.roll || 0) + (s.lean * 0.028 - (this.roll || 0)) * Math.min(1, dt * 5);
+    c.rotateZ(-this.roll);
     this.sky.position.copy(c.position);
     this.renderer.render(this.scene, c);
   }

@@ -28,7 +28,7 @@ const NEPALI = {
   'Last try!': 'अन्तिम मौका!', '{n} tries left': '{n} मौका बाँकी',
   'SMASH! +50': 'ड्याम्म! +५०', 'Careful!': 'होसियार!', 'Shield saved you!': 'ढालले बचायो!',
   'Chiya Turbo!': 'चिया टर्बो!', 'Momo Magnet!': 'मम चुम्बक!', 'Shield Up!': 'ढाल तयार!', 'Double Score!': 'दोब्बर अंक!',
-  'Dhanai bachyo!': 'धन्नै बाँचियो!', 'Khatra!': 'खत्रा!', 'Close call!': 'झन्डै!', 'Babal move!': 'बबाल!', 'Maa chikni!': 'माचिक्ने!', 'Shoo!': 'हट् हट्!',
+  'Dhanai bachyo!': 'धन्नै बाँचियो!', 'Khatra!': 'खत्रा!', 'Close call!': 'झन्डै!', 'Babal move!': 'बबाल!', 'Oi, dekhdainas?!': 'ओई, देख्दैनस्?!', 'Shoo!': 'हट् हट्!',
   'You spelled PRESTIGE!': 'तपाईंले PRESTIGE पूरा गर्नुभयो!',
   'Mission done · +{n} 🥟': 'लक्ष्य पूरा · +{n} 🥟', 'Letter {a} of {b} · +{n} 🥟': 'अक्षर {a}/{b} · +{n} 🥟',
   '{n} achievement letters from past flights': 'अघिल्ला उडानबाट {n} उपलब्धि अक्षर',

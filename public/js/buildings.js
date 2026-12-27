@@ -2,7 +2,7 @@
 // Each is made many times with different details, then restyled whenever it is reused.
 import * as THREE from 'three';
 import { brickMaterial, bricks, canvas, grey, houseMaterial, normalMap, shade, texture, weather, woodMaterial } from './art.js';
-import { bake, mat, mesh } from './nepal.js';
+import { bake, mat, mesh, windy } from './nepal.js';
 
 const W = 512;
 const H = 768;
@@ -189,10 +189,10 @@ export function makeBuildings() {
   const pot = mat(0xa9522f, 0.9);
   const unit = mat(0xdedcd4, 0.6);
   const wood = woodMaterial(0x4b2d1d);
-  const cloths = [0xb8433c, 0x3f7f9b, 0xe6e1d2, 0xd9a63a, 0x5f7f4b].map((c) => mat(c, 0.95, { side: THREE.DoubleSide }));
+  const cloths = [0xb8433c, 0x3f7f9b, 0xe6e1d2, 0xd9a63a, 0x5f7f4b].map((c) => windy(mat(c, 0.95, { side: THREE.DoubleSide }), 'hang', 0.12));
   const tiles = ['#7d4433', '#6b4a3c', '#8a5138'].map(tileMaterial);
   const signs = SHOPS.map(bladeTexture);
-  const flags = [0x2a69b8, 0xf8f5ef, 0xd13b40, 0x2e8b57, 0xf2c138].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+  const flags = [0x2a69b8, 0xf8f5ef, 0xd13b40, 0x2e8b57, 0xf2c138].map((c) => windy(new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }), 'hang', 0.1));
 
   const bricksFront = ['#8f4a35', '#a8704a', '#7d4a40', '#96897a', '#b08a62'].map((c, i) => [houseMaterial(c, i), brickMaterial(c)]);
   const paints = ['#d9a08c', '#8fb3a8', '#dcc27a', '#a9b7cf', '#d8d2c4', '#c98f7a'].map((c, i) => [concreteFront(c, i * 2 + 1), mat(c, 0.92)]);
@@ -211,7 +211,7 @@ export function makeBuildings() {
     const line = [slab(0.02, 0.02, z1 - z0, steel, x, y, (z0 + z1) / 2)];
     for (let z = z0 + 0.3; z < z1 - 0.3; z += rand(0.55, 0.9)) {
       const h = rand(0.5, 0.95);
-      const m = mesh(new THREE.PlaneGeometry(rand(0.35, 0.55), h), any(cloths), x, y - h / 2, z);
+      const m = mesh(new THREE.PlaneGeometry(rand(0.35, 0.55), h, 3, 5), any(cloths), x, y - h / 2, z);
       m.rotation.y = Math.PI / 2 + rand(-0.2, 0.2);
       line.push(m);
     }

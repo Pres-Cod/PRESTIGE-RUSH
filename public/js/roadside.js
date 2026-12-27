@@ -141,16 +141,38 @@ export function makeWalkers(count) {
       g.position.set(x, y, 0);
       return g;
     };
-    const legs = [-0.09, 0.09].map((x) => swing(x, 0.88, mesh(new THREE.CapsuleGeometry(0.075, 0.66, 4, 10), lower, 0, -0.42, 0), part(0.11, 0.08, 0.24, shoe, 0, -0.84, 0.05)));
-    const arms = [-0.245, 0.245].map((x) => swing(x, 1.4, mesh(new THREE.CapsuleGeometry(0.05, 0.44, 4, 8), top, 0, -0.26, 0), globe(0.05, skin, 0, -0.55, 0)));
+    const legs = [-0.09, 0.09].map((x) => swing(x, 0.88, mesh(new THREE.CapsuleGeometry(0.078, 0.3, 4, 10), lower, 0, -0.2, 0)));
+    const shins = legs.map((leg) => {
+      const shin = swing(0, -0.42, mesh(new THREE.CapsuleGeometry(0.066, 0.3, 4, 10), lower, 0, -0.2, 0), part(0.11, 0.08, 0.24, shoe, 0, -0.42, 0.05));
+      leg.add(shin);
+      return shin;
+    });
+    const arms = [-0.245, 0.245].map((x) => swing(x, 1.4, mesh(new THREE.CapsuleGeometry(0.05, 0.2, 4, 8), top, 0, -0.14, 0)));
+    const forearms = arms.map((arm) => {
+      const fore = swing(0, -0.28, mesh(new THREE.CapsuleGeometry(0.043, 0.2, 4, 8), top, 0, -0.13, 0), globe(0.05, skin, 0, -0.29, 0));
+      arm.add(fore);
+      return fore;
+    });
     const g = new THREE.Group();
     g.add(bake(core), ...legs, ...arms);
+    // Small parts skip the shadow pass: the body and thighs carry the shadow
+    [...shins, ...forearms].forEach((limbPart) => limbPart.traverse((m) => { m.castShadow = false; }));
     g.scale.setScalar(0.93 + (i % 4) * 0.04);
+    // Heel-to-toe walk: knees bend as each leg swings through, shoulders turn against the hips
+    const quick = 1 + (i % 3) * 0.18;
     g.userData.animate = (t) => {
-      const a = Math.sin(t * 6.4 + i * 1.7) * 0.52;
-      [legs[0], arms[1]].forEach((m) => (m.rotation.x = a));
-      [legs[1], arms[0]].forEach((m) => (m.rotation.x = -a));
-      g.position.y = Math.abs(Math.cos(t * 6.4 + i * 1.7)) * 0.03;
+      const a = t * 4.9 * quick + i * 1.7;
+      legs.forEach((leg, k) => {
+        const p = a + k * Math.PI;
+        leg.rotation.x = Math.sin(p) * 0.46 - 0.04;
+        shins[k].rotation.x = 0.08 + Math.max(0, -Math.cos(p)) * 0.85;
+        arms[k].rotation.x = -Math.sin(p) * 0.4;
+        arms[k].rotation.z = (k ? 1 : -1) * 0.07;
+        forearms[k].rotation.x = -0.25 - Math.max(0, Math.sin(p)) * 0.35;
+      });
+      const core = g.children[0];
+      core.rotation.set(0.035, Math.sin(a) * 0.09, Math.cos(a) * 0.025);
+      g.position.y = Math.abs(Math.cos(a)) * 0.035 - 0.02;
     };
     return g;
   });

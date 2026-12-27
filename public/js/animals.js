@@ -58,15 +58,56 @@ const group = (x, y, z, ...parts) => {
   return g;
 };
 
-function assemble(body, head, tail, legs, stride) {
+// A leg with a working knee: upper and lower parts swing separately
+const jointed = (x, y, z, upper, kneeY, lower) => {
+  const shin = group(0, kneeY, 0, ...lower);
+  const leg = group(x, y, z, ...upper);
+  leg.add(shin);
+  leg.userData.shin = shin;
+  return leg;
+};
+
+// Where each leg (front left, front right, back left, back right) is in the stride
+const GAITS = {
+  walk: { legs: [0.25, 0.75, 0, 0.5], swing: 0.42, bend: 0.65, bob: 0.025, pitch: 0.012 },
+  trot: { legs: [0, 0.5, 0.5, 0], swing: 0.62, bend: 1.1, bob: 0.045, pitch: 0.02 },
+  bound: { legs: [0, 0.09, 0.5, 0.58], swing: 0.75, bend: 1.15, bob: 0.1, pitch: 0.16 },
+};
+
+// phase counts strides actually covered, so feet keep up with the ground
+function assemble(body, head, tail, legs, gaitName, mood) {
+  const gait = GAITS[gaitName];
   const g = new THREE.Group();
-  g.add(body, head, tail, ...legs);
-  g.userData.animate = (t, pace) => {
-    legs.forEach((leg, i) => (leg.rotation.x = Math.sin(t * stride + (i % 3 ? Math.PI : 0)) * 0.5 * pace));
-    body.position.y = Math.abs(Math.sin(t * stride)) * 0.03 * pace;
-    head.rotation.x = Math.sin(t * stride * 0.5) * 0.07;
-    head.rotation.y = Math.sin(t * 0.9) * 0.22 * (1 - pace);
-    tail.rotation.z = Math.sin(t * 3.1) * 0.25;
+  const trunk = new THREE.Group();
+  trunk.add(body, head, tail);
+  g.add(trunk, ...legs);
+  const seed = Math.random() * 50;
+  const rest = head.position.y;
+  g.userData.animate = (time, pace, phase) => {
+    const t = time + seed;
+    const idle = 1 - pace;
+    legs.forEach((leg, i) => {
+      const a = (phase + gait.legs[i]) * Math.PI * 2;
+      leg.rotation.x = Math.sin(a) * gait.swing * pace;
+      leg.userData.shin.rotation.x = Math.max(0, -Math.cos(a)) * gait.bend * pace;
+    });
+    // Weight shifts through the stride; breathing and small shuffles when standing
+    trunk.position.y = Math.abs(Math.sin(phase * Math.PI * 2)) * gait.bob * pace;
+    trunk.rotation.x = Math.sin(phase * Math.PI * 2 + 0.6) * gait.pitch * pace;
+    trunk.rotation.z = Math.sin(phase * Math.PI * 2) * 0.03 * pace + Math.sin(t * 0.55) * 0.012 * idle;
+    const breath = 1 + Math.sin(t * 2.2) * 0.014;
+    body.scale.set(breath, breath, 1);
+    // Glances: hold a direction, then turn quickly to another
+    const beat = t * mood.look;
+    const look = (k) => Math.sin(Math.floor(k) * 12.9898) * 0.75;
+    const turn = Math.min(1, (beat % 1) * 5);
+    const ease = turn * turn * (3 - 2 * turn);
+    head.rotation.y = (look(beat - 1) + (look(beat) - look(beat - 1)) * ease) * idle;
+    head.rotation.x = Math.sin(phase * Math.PI * 4) * mood.nod * pace + (mood.sniff ? Math.max(0, Math.sin(t * 0.8)) * mood.sniff * idle : Math.sin(t * 1.4) * 0.04);
+    head.position.y = rest + Math.sin(phase * Math.PI * 4) * mood.nod * 0.2 * pace;
+    // Lazy swish or a happy wag
+    tail.rotation.z = Math.sin(t * mood.wag) * mood.sweep * (0.55 + 0.45 * Math.sin(t * 0.6));
+    tail.rotation.x = Math.sin(t * mood.wag * 0.5) * mood.sweep * 0.3;
   };
   return g;
 }
@@ -106,8 +147,8 @@ export function makeAnimals() {
       ]));
     const tail = group(0, 1.4, -0.98, tube(coat, [[0, 0, 0], [0, -0.25, -0.1], [0, -0.75, -0.08]], 0.03), blob(hoof, 0, -0.82, -0.08, 0.06, 0.14, 0.06));
     const legs = [[-0.24, 0.62], [0.24, 0.62], [-0.24, -0.62], [0.24, -0.62]].map(([x, z]) =>
-      group(x, 1, z, limb(coat, [0, 0, 0], [0, -0.48, 0], 0.15, 0.08), limb(coat, [0, -0.46, 0], [0, -0.9, 0], 0.08, 0.06), blob(hoof, 0, -0.93, 0.02, 0.085, 0.07, 0.1)));
-    return assemble(body, head, tail, legs, 5);
+      jointed(x, 1, z, [limb(coat, [0, 0, 0], [0, -0.48, 0], 0.15, 0.08), blob(coat, 0, -0.48, 0, 0.085, 0.085, 0.085)], -0.48, [limb(coat, [0, 0, 0], [0, -0.42, 0], 0.08, 0.06), blob(hoof, 0, -0.45, 0.02, 0.085, 0.07, 0.1)]));
+    return assemble(body, head, tail, legs, 'walk', { look: 0.28, nod: 0.09, wag: 1.9, sweep: 0.42 });
   };
 
   const dog = (i) => {
@@ -121,8 +162,8 @@ export function makeAnimals() {
     // The curled tail of a Kathmandu street dog
     const tail = group(0, 0.7, -0.44, tube(coat, [[0, 0, 0], [0, 0.14, -0.12], [0, 0.32, -0.06], [0, 0.32, 0.1], [0, 0.2, 0.1]], 0.035));
     const legs = [[-0.1, 0.28], [0.1, 0.28], [-0.1, -0.34], [0.1, -0.34]].map(([x, z]) =>
-      group(x, 0.56, z, limb(coat, [0, 0, 0], [0, -0.28, -0.02], 0.07, 0.04), limb(coat, [0, -0.27, -0.02], [0, -0.52, 0], 0.04, 0.03), blob(coat, 0, -0.53, 0.03, 0.045, 0.03, 0.065)));
-    return assemble(body, head, tail, legs, 13);
+      jointed(x, 0.56, z, [limb(coat, [0, 0, 0], [0, -0.28, -0.02], 0.07, 0.04), blob(coat, 0, -0.28, -0.02, 0.043, 0.043, 0.043)], -0.28, [limb(coat, [0, 0, -0.02], [0, -0.24, 0], 0.04, 0.03), blob(coat, 0, -0.25, 0.03, 0.045, 0.03, 0.065)]));
+    return assemble(body, head, tail, legs, 'trot', { look: 0.55, nod: 0.05, wag: 13, sweep: 0.6, sniff: 0.45 });
   };
 
   const primate = (coat, face, size, tailPoints, ruff) => {
@@ -137,8 +178,8 @@ export function makeAnimals() {
       ]));
     const tail = group(0, 0.68, -0.42, tube(coat, tailPoints, 0.028));
     const legs = [[-0.13, 0.24], [0.13, 0.24], [-0.14, -0.26], [0.14, -0.26]].map(([x, z]) =>
-      group(x, 0.6, z, limb(coat, [0, 0, 0], [0, -0.28, 0.03], 0.085, 0.05), limb(coat, [0, -0.27, 0.03], [0, -0.55, 0], 0.05, 0.035), blob(face, 0, -0.57, 0.05, 0.045, 0.028, 0.09)));
-    const g = assemble(body, head, tail, legs, 10);
+      jointed(x, 0.6, z, [limb(coat, [0, 0, 0], [0, -0.28, 0.03], 0.085, 0.05), blob(coat, 0, -0.28, 0.03, 0.053, 0.053, 0.053)], -0.28, [limb(coat, [0, 0, 0.03], [0, -0.27, 0], 0.05, 0.035), blob(face, 0, -0.29, 0.05, 0.045, 0.028, 0.09)]));
+    const g = assemble(body, head, tail, legs, 'bound', { look: 0.8, nod: 0.06, wag: 2.4, sweep: 0.3 });
     const outer = new THREE.Group();
     g.scale.setScalar(size);
     outer.add(g);

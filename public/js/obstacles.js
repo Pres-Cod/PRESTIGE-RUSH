@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { carpetMaterial, shade, weather, woodMaterial } from './art.js';
 import { makeAnimals } from './animals.js';
-import { bake, mat, mesh, paint } from './nepal.js';
+import { bake, mat, mesh, paint, windy } from './nepal.js';
 import { BRAND, createDhakaTexture, createDuckSignTexture, createRugRollTexture, createSpiralCapTexture, createTruckTexture } from './textures.js';
 
 // Dust and mud, heaviest towards the wheels
@@ -188,7 +188,9 @@ export function makeObstacles(deliveryMat) {
     }),
   }));
   shawls.push(mat(0xffffff, 0.9, { side: THREE.DoubleSide, map: createDhakaTexture() }));
-  const cloth = new THREE.PlaneGeometry(0.5, 1.2, 6, 6);
+  // The hanging ones move in the breeze; hats and hoods share the fabric but stay put
+  const loose = shawls.map((m) => windy(m.clone(), 'hang', 0.11));
+  const cloth = new THREE.PlaneGeometry(0.5, 1.2, 6, 10);
   const cp = cloth.attributes.position;
   for (let k = 0; k < cp.count; k++) cp.setZ(k, Math.sin(cp.getX(k) * 14) * 0.05 * (0.7 - cp.getY(k)));
   cloth.computeVertexNormals();
@@ -385,7 +387,7 @@ export function makeObstacles(deliveryMat) {
       const bar = mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.7, 10), bamboo, 0, 3.05, 0);
       bar.rotation.z = Math.PI / 2;
       g.add(bar);
-      for (let k = 0; k < 4; k++) g.add(mesh(cloth, shawls[(k + i) % 5], -0.84 + k * 0.56, 2.43, 0));
+      for (let k = 0; k < 4; k++) g.add(mesh(cloth, loose[(k + i) % 5], -0.84 + k * 0.56, 2.43, 0));
       g.add(block(1.3, 0.36, 0.05, sign, 0, 3.3, 0.05));
     },
     // Festival banner slung low between two bamboo poles
@@ -437,8 +439,9 @@ export function makeObstacles(deliveryMat) {
           rider.position.set(i % 2 ? 0.5 : -0.5, 3.25, 0);
           rider.scale.setScalar(0.85);
           g.add(rider);
-          g.userData.animate = (t) => rider.userData.animate(t, 0);
+          g.userData.animate = (t) => rider.userData.animate(t, 0, 0);
         } else if (!animals[kind]) bake(g);
+        if (VEHICLES.includes(kind) && kind !== 'rickshaw') g.userData.engine = kind === 'tractor' ? 1.8 : 1;
         Object.assign(g.userData, { kind, len, top });
         g.visible = false;
         return g;
