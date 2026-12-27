@@ -189,6 +189,11 @@ export class SoundFX {
     this._blip(PENTATONIC[step % PENTATONIC.length] * 2, 0.045, 0.1, 'sine');
   }
 
+  // Two-tone bus horn
+  horn() {
+    for (const [at, len] of [[0, 0.14], [0.19, 0.34]]) for (const f of [392, 494]) this._blip(f, 0.05, len, 'sawtooth', f, at);
+  }
+
   duck() {
     this._blip(260, 0.07, 0.14, 'sine', 130);
   }

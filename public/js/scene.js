@@ -5,15 +5,11 @@ import {
   createBillboardTexture,
   createDeliveryTexture,
   createDhakaTexture,
-  createDuckSignTexture,
   createHeroCarpetTexture,
   createLetterTexture,
   createNameTexture,
   createPrestigeBannerTexture,
-  createRugRollTexture,
   createRunnerTexture,
-  createSpiralCapTexture,
-  createTruckTexture,
 } from './textures.js';
 import { paintCarpet } from './design.js';
 import {
@@ -27,8 +23,10 @@ import {
   woodMaterial,
 } from './art.js';
 
+import { makeBuildings } from './buildings.js';
+import { makeObstacles } from './obstacles.js';
 import { WORD } from './progress.js';
-import { gateTexture, grassMaterial, makeCouple, makeNature, makeStupa, makeWires, posterTexture } from './nepal.js';
+import { bake, gateTexture, grassMaterial, makeCouple, makeNature, makeStupa, makeWires, posterTexture } from './nepal.js';
 
 export const LANE_W = 2.6;
 export const HOVER_Y = 0.9;
@@ -259,6 +257,7 @@ export class GameWorld {
     };
 
     const grove = makeNature();
+    const { modern, palace, lodge } = makeBuildings();
     const stupa = makeStupa();
     const count = 15;
     const step = 10;
@@ -282,7 +281,7 @@ export class GameWorld {
           const spire = new THREE.Mesh(new THREE.ConeGeometry(0.3, 2, 8), goldMat);
           spire.position.y = 11.3;
           temple.add(spire);
-          temple.scale.setScalar(0.92);
+          bake(temple).scale.setScalar(0.92);
           const dome = stupa.clone();
           g.add(temple, dome);
           g.position.x = side * 12.4;
@@ -300,13 +299,20 @@ export class GameWorld {
         house.add(box(6, h, 8.8, mats, 0, h / 2, 0), box(7.6, 0.5, 9.6, roofMat, 0, h + 0.2, 0), box(5, 0.9, 7, woodMat, 0, h + 0.8, 0));
         const shop = i % 7 === 1;
         if (shop) showroom(house, side);
-        g.add(house, trees, pines);
+        // Kathmandu mixes old brick with concrete and palaces; the hills have stone lodges
+        const newer = i % 5 === 2 ? palace(i, side) : modern(i, side);
+        const mixed = !shop && i % 2 === 0;
+        const inn = lodge(i, side);
+        g.add(house, newer, inn, trees, pines);
         g.position.x = side * 10.6;
         const rank = ((i * 5 + (side > 0 ? 2 : 0)) % 11) / 11;
         place(g, z, count * step, (zone) => {
-          house.visible = shop || (rank >= zone.open && !(zone.lake && side < 0));
-          trees.visible = !house.visible && !zone.pines;
-          pines.visible = !house.visible && !!zone.pines;
+          const built = shop || (rank >= zone.open && !(zone.lake && side < 0));
+          newer.visible = built && mixed && zone.name === 'Kathmandu';
+          inn.visible = built && !shop && zone.open > 0;
+          house.visible = built && !newer.visible && !inn.visible;
+          trees.visible = !built && !zone.pines;
+          pines.visible = !built && !!zone.pines;
         });
       }
     }
@@ -522,75 +528,15 @@ export class GameWorld {
   }
 
   _buildObstacles() {
-    const gold = std(BRAND.goldHex, 0.4, { metalness: 0.3 });
-    const dark = std(0x1a1a22, 0.8);
-    const tarp = std(0x4a5148, 0.95);
-    const red = new THREE.MeshBasicMaterial({ color: 0xff4438 });
-    const wood = woodMaterial(0x7a4a30);
-    const roll = carpetMaterial(createRugRollTexture(), 16, 12);
-    const cap = std(0xffffff, 0.8, { map: createSpiralCapTexture() });
-    const sign = new THREE.MeshBasicMaterial({ map: createDuckSignTexture() });
-    const marigold = [std(0xff8a1f, 0.9), std(0xffc52e, 0.9)];
-    const trucks = [['#2b5f4c', 'HORN PLEASE'], ['#2c4f78', 'नेपाल घुमौं'], ['#94402c', 'VISIT NEPAL']].map(([c, text]) => ({
-      side: std(c, 0.38, { metalness: 0.35 }),
-      back: std(0xffffff, 0.6, { map: createTruckTexture(c, text) }),
-    }));
     this.deliveryMat = std(0xffffff, 0.6, { map: createDeliveryTexture() });
-    trucks.push({ side: std(BRAND.navyHex, 0.38, { metalness: 0.35 }), back: this.deliveryMat });
-    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 2.3, 14);
-    const flowerGeo = new THREE.SphereGeometry(0.13, 8, 6);
-    const rollGeo = new THREE.CylinderGeometry(0.45, 0.45, 2.35, 20);
-
-    const build = {
-      truck: (i) => {
-        const t = trucks[i % trucks.length];
-        const g = new THREE.Group();
-        g.add(box(2.15, 2.3, 5.1, [t.side, t.side, t.side, t.side, t.back, t.side], 0, 1.75, 0.95));
-        g.add(box(2.05, 1.9, 1.5, t.side, 0, 1.5, -2.6), box(2.22, 0.1, 5.2, tarp, 0, 2.94, 0.95), box(2.26, 0.12, 0.12, gold, 0, 2.92, 3.5));
-        g.add(box(2.15, 0.22, 0.2, dark, 0, 0.5, 3.45));
-        for (const x of [-0.82, 0.82]) g.add(box(0.3, 0.2, 0.06, red, x, 0.78, 3.52));
-        for (const z of [-2.4, 1.2, 2.5]) {
-          const w = new THREE.Mesh(wheelGeo, dark);
-          w.rotation.z = Math.PI / 2;
-          w.position.set(0, 0.42, z);
-          g.add(w);
-        }
-        return g;
-      },
-      low: () => {
-        const g = new THREE.Group();
-        const r = new THREE.Mesh(rollGeo, [roll, cap, cap]);
-        r.rotation.z = Math.PI / 2;
-        r.position.y = 0.46;
-        g.add(r);
-        return g;
-      },
-      high: () => {
-        const g = new THREE.Group();
-        for (const x of [-1.15, 1.15]) g.add(box(0.16, 3.5, 0.16, wood, x, 1.75, 0));
-        g.add(box(2.6, 1.5, 0.22, wood, 0, 2.55, 0), box(2.2, 0.62, 0.06, sign, 0, 2.55, 0.15));
-        for (let k = 0; k < 11; k++) {
-          const f = new THREE.Mesh(flowerGeo, marigold[k % 2]);
-          const x = -1.1 + k * 0.22;
-          f.position.set(x, 1.72 + x * x * 0.12, 0.16);
-          g.add(f);
-        }
-        return g;
-      },
-    };
-    this.pools = {};
-    for (const [type, n] of [['truck', 16], ['low', 26], ['high', 26]]) {
-      this.pools[type] = Array.from({ length: n }, (_, i) => {
-        const mesh = build[type](i);
-        mesh.visible = false;
-        this.scene.add(mesh);
-        return mesh;
-      });
-    }
+    this.pools = makeObstacles(this.deliveryMat);
+    for (const pool of Object.values(this.pools)) this.scene.add(...pool);
   }
 
   takeObstacle(type) {
-    return this.pools[type].pop() || null;
+    // Any one that is free, so the street stays varied
+    const pool = this.pools[type];
+    return pool.splice(Math.floor(Math.random() * pool.length), 1)[0] || null;
   }
 
   releaseObstacle(type, mesh) {
@@ -600,12 +546,15 @@ export class GameWorld {
 
   _buildMomos() {
     const dough = new THREE.MeshPhysicalMaterial({
-      color: 0xf3e2c0,
-      roughness: 0.42,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.4,
-      emissive: 0x5a3c1c,
-      emissiveIntensity: 0.22,
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.38,
+      clearcoat: 0.45, // damp from the steamer
+      clearcoatRoughness: 0.35,
+      sheen: 0.4,
+      sheenColor: new THREE.Color(0xffe9c8),
+      emissive: 0x4a3218,
+      emissiveIntensity: 0.25,
     });
     const plate = std(0xd9a441, 0.25, { metalness: 0.85, emissive: 0x7a4c0c, emissiveIntensity: 0.45 });
     const ringGeo = new THREE.TorusGeometry(0.47, 0.035, 8, 28);
@@ -907,7 +856,20 @@ export class GameWorld {
     });
 
     for (const o of s.obstacles) {
-      o.mesh.position.set(o.lane * LANE_W, 0, s.dist - o.s);
+      const { animate } = o.mesh.userData;
+      let x = o.lane * LANE_W;
+      let pace = 0;
+      if (o.from) {
+        // Animals wander in from the side and are settled in their lane with over a second to spare
+        const settle = Math.max(26, s.speed * 1.15);
+        const k = Math.max(0, Math.min(1, (o.s - s.dist - settle) / 34));
+        x += o.from * k;
+        pace = k > 0 && k < 1 ? 1 : 0;
+        const heading = pace ? -Math.sign(o.from) * 1.25 : 0;
+        o.mesh.rotation.y += (heading - o.mesh.rotation.y) * Math.min(1, dt * 7);
+      }
+      animate?.(t + o.s, pace || (o.from ? 0.35 : 0));
+      o.mesh.position.set(x, 0, s.dist - o.s);
       o.mesh.visible = true;
     }
 
@@ -916,7 +878,7 @@ export class GameWorld {
     for (const m of s.momos) {
       if (n >= MAX_MOMOS) break;
       d.position.set(m.x, m.y + Math.sin(t * 4 + m.s) * 0.06, m.z);
-      d.rotation.y = t * 2.6 + m.s * 0.15;
+      d.rotation.set(0.55, t * 1.6 + m.s * 0.15, 0); // tipped forward to show the pleats
       d.updateMatrix();
       for (const mesh of this.momoMeshes) mesh.setMatrixAt(n, d.matrix);
       n++;

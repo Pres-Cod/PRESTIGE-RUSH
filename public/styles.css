@@ -144,6 +144,21 @@ b { font-variant-numeric: tabular-nums; }
   100% { opacity: 0; transform: translate(-50%, -190%); }
 }
 
+.shout {
+  position: fixed;
+  z-index: 9;
+  transform: translate(-50%, -100%) rotate(-4deg);
+  padding: 7px 14px;
+  border-radius: 14px;
+  background: #fff;
+  color: #b01f24;
+  font-size: 19px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.shout::after { content: ""; position: absolute; left: 50%; top: 100%; border: 8px solid transparent; border-top-color: #fff; }
+
 .toast {
   position: fixed;
   bottom: max(20px, env(safe-area-inset-bottom));

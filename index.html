@@ -153,6 +153,21 @@ b { font-variant-numeric: tabular-nums; }
   100% { opacity: 0; transform: translate(-50%, -190%); }
 }
 
+.shout {
+  position: fixed;
+  z-index: 9;
+  transform: translate(-50%, -100%) rotate(-4deg);
+  padding: 7px 14px;
+  border-radius: 14px;
+  background: #fff;
+  color: #b01f24;
+  font-size: 19px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.shout::after { content: ""; position: absolute; left: 50%; top: 100%; border: 8px solid transparent; border-top-color: #fff; }
+
 .toast {
   position: fixed;
   bottom: max(20px, env(safe-area-inset-bottom));
@@ -389,6 +404,7 @@ b { font-variant-numeric: tabular-nums; }
       </div>
     </div>
     <ol id="hud-race" class="race" aria-label="Race positions"></ol>
+    <div id="shout" class="shout" aria-hidden="true" hidden></div>
     <div id="hint" class="hint" role="status" hidden></div>
 
     <div id="toast" class="toast" role="status" hidden>
@@ -674,6 +690,11 @@ class SoundFX {
     this._blip(PENTATONIC[step % PENTATONIC.length] * 2, 0.045, 0.1, 'sine');
   }
 
+  // Two-tone bus horn
+  horn() {
+    for (const [at, len] of [[0, 0.14], [0.19, 0.34]]) for (const f of [392, 494]) this._blip(f, 0.05, len, 'sawtooth', f, at);
+  }
+
   duck() {
     this._blip(260, 0.07, 0.14, 'sine', 130);
   }
@@ -749,7 +770,7 @@ const NEPALI = {
   'Last try!': 'अन्तिम मौका!', '{n} tries left': '{n} मौका बाँकी',
   'SMASH! +50': 'ड्याम्म! +५०', 'Careful!': 'होसियार!', 'Shield saved you!': 'ढालले बचायो!',
   'Chiya Turbo!': 'चिया टर्बो!', 'Momo Magnet!': 'मम चुम्बक!', 'Shield Up!': 'ढाल तयार!', 'Double Score!': 'दोब्बर अंक!',
-  'Dhanai bachyo!': 'धन्नै बाँचियो!', 'Khatra!': 'खत्रा!', 'Close call!': 'झन्डै!', 'Babal move!': 'बबाल!',
+  'Dhanai bachyo!': 'धन्नै बाँचियो!', 'Khatra!': 'खत्रा!', 'Close call!': 'झन्डै!', 'Babal move!': 'बबाल!', 'Maa chikni!': 'माचिक्ने!', 'Shoo!': 'हट् हट्!',
   'You spelled PRESTIGE!': 'तपाईंले PRESTIGE पूरा गर्नुभयो!',
   'Mission done · +{n} 🥟': 'लक्ष्य पूरा · +{n} 🥟', 'Letter {a} of {b} · +{n} 🥟': 'अक्षर {a}/{b} · +{n} 🥟',
   '{n} achievement letters from past flights': 'अघिल्ला उडानबाट {n} उपलब्धि अक्षर',
@@ -765,8 +786,8 @@ const NEPALI = {
   'New Flyer': 'नयाँ उडानकर्ता', 'Rug Runner': 'गलैंचा धावक', 'Apprentice Weaver': 'सिकारु बुनकर', 'Knot Master': 'गाँठो विशेषज्ञ',
   'Carpet Pilot': 'कार्पेट पाइलट', 'Showroom Star': 'शोरुम तारा', 'Silk Ace': 'रेशम महारथी', 'Grand Weaver': 'महान् बुनकर', 'Prestige Legend': 'प्रेस्टिज किंवदन्ती',
   // Missions and achievements
-  'Collect {n} momos': '{n} मम बटुल्नुहोस्', 'Fly {n} m in one run': 'एकै उडानमा {n} मि. उड्नुहोस्', 'Jump over {n} rugs': '{n} गलैंचामाथि उफ्रनुहोस्',
-  'Duck under {n} gates': '{n} गेटमुनि निहुरनुहोस्', 'Pull off {n} close calls': '{n} पटक झन्डै बच्नुहोस्', 'Grab {n} power-ups': '{n} पावर-अप लिनुहोस्',
+  'Collect {n} momos': '{n} मम बटुल्नुहोस्', 'Fly {n} m in one run': 'एकै उडानमा {n} मि. उड्नुहोस्', 'Jump over {n} obstacles': '{n} अवरोधमाथि उफ्रनुहोस्',
+  'Duck under {n} obstacles': '{n} अवरोधमुनि निहुरनुहोस्', 'Pull off {n} close calls': '{n} पटक झन्डै बच्नुहोस्', 'Grab {n} power-ups': '{n} पावर-अप लिनुहोस्',
   'Reach a x{n} combo': 'x{n} कम्बो पुर्‍याउनुहोस्', 'Smash {n} obstacles on chiya': 'चियाको जोशमा {n} अवरोध तोड्नुहोस्',
   'Spell PRESTIGE {n} times': '{n} पटक PRESTIGE पूरा गर्नुहोस्', 'Finish {n} carpet designs': '{n} कार्पेट डिजाइन पूरा गर्नुहोस्', 'Win {n} races': '{n} दौड जित्नुहोस्',
   'Spell PRESTIGE once': 'एक पटक PRESTIGE पूरा गर्नुहोस्', 'Finish a carpet design': 'एउटा कार्पेट डिजाइन पूरा गर्नुहोस्', 'Win a race': 'एउटा दौड जित्नुहोस्',
@@ -846,8 +867,8 @@ const SKINS = [
 const MISSION_TYPES = {
   momos: { icon: '🥟', text: (n) => t('Collect {n} momos', { n }), base: 60 },
   distance: { icon: '🏁', text: (n) => t('Fly {n} m in one run', { n }), base: 600, best: true },
-  jumps: { icon: '⬆️', text: (n) => t('Jump over {n} rugs', { n }), base: 10 },
-  ducks: { icon: '⬇️', text: (n) => t('Duck under {n} gates', { n }), base: 10 },
+  jumps: { icon: '⬆️', text: (n) => t('Jump over {n} obstacles', { n }), base: 10 },
+  ducks: { icon: '⬇️', text: (n) => t('Duck under {n} obstacles', { n }), base: 10 },
   close: { icon: '⚡', text: (n) => t('Pull off {n} close calls', { n }), base: 5 },
   powers: { icon: '🎁', text: (n) => t('Grab {n} power-ups', { n }), base: 4 },
   combo: { icon: '🔥', text: (n) => t('Reach a x{n} combo', { n }), base: 3, best: true, max: 6 },
@@ -868,8 +889,8 @@ const ACHIEVEMENTS = {
   score: { icon: '🏆', name: 'High Flyer', text: (n) => t('Score {n} in one run', { n }), goals: [2000, 5000, 10000, 20000, 35000, 60000, 90000, 130000], best: true },
   flown: { icon: '🗺️', name: 'Wall to Wall', text: (n) => t('Fly {n} m in total', { n }), goals: [2000, 6000, 15000, 35000, 75000, 150000, 250000, 400000] },
   momos: { icon: '🥟', name: 'Momo Lover', text: (n) => t('Collect {n} momos', { n }), goals: [50, 200, 600, 1500, 3000, 6000, 10000, 15000] },
-  jumps: { icon: '⬆️', name: 'Rug Hopper', text: (n) => t('Jump over {n} rugs', { n }), goals: [10, 40, 100, 250, 500, 1000, 1700, 2500] },
-  ducks: { icon: '⬇️', name: 'Marigold Bow', text: (n) => t('Duck under {n} gates', { n }), goals: [10, 40, 100, 250, 500, 1000, 1700, 2500] },
+  jumps: { icon: '⬆️', name: 'Rug Hopper', text: (n) => t('Jump over {n} obstacles', { n }), goals: [10, 40, 100, 250, 500, 1000, 1700, 2500] },
+  ducks: { icon: '⬇️', name: 'Marigold Bow', text: (n) => t('Duck under {n} obstacles', { n }), goals: [10, 40, 100, 250, 500, 1000, 1700, 2500] },
   close: { icon: '⚡', name: 'Khatra Player', text: (n) => t('Pull off {n} close calls', { n }), goals: [5, 20, 60, 140, 280, 500, 800, 1200] },
   climbs: { icon: '🔥', name: 'Combo Weaver', text: (n) => t('Raise your combo {n} times', { n }), goals: [5, 25, 75, 180, 400, 800, 1500, 2500] },
   smash: { icon: '💥', name: 'Chiya Power', text: (n) => t('Smash {n} obstacles on chiya', { n }), goals: [5, 20, 60, 140, 300, 600, 1000, 1500] },
@@ -2272,20 +2293,44 @@ function mountainRange(width, depth, height, seed, snowLine) {
   );
 }
 
-// Dumpling with hand-folded pleats twisting up to a pinched top
+// Steamed momo: a plump, soft parcel whose pleats spiral into a small twisted knot
 function momoGeometry() {
-  const geo = new THREE.SphereGeometry(0.36, 40, 20);
+  const around = 54;
+  const geo = new THREE.SphereGeometry(1, around, 22);
   const p = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const colours = new Float32Array(p.count * 3);
+  const dough = new THREE.Color(0xf6ead2);
+  const fold = new THREE.Color(0xb98f5c);
+  const filling = new THREE.Color(0xd9b58a);
+  const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i);
-    const y = p.getY(i) / 0.36;
-    const z = p.getZ(i);
-    const up = Math.max(0, y);
-    const fold = 1 + Math.sin(Math.atan2(z, x) * 13 + up * 4) * 0.1 * up * (1.4 - up);
-    const pinch = 1 - 0.25 * up * up;
-    p.setXYZ(i, x * fold * pinch * 1.1, (y < 0 ? y * 0.62 : y * 0.8 + up ** 6 * 0.25) * 0.36, z * fold * pinch * 1.1);
+    const angle = uv.getX(i) * Math.PI * 2;
+    const v = 1 - uv.getY(i); // 0 at the knot, 1 underneath
+    const polar = v * Math.PI;
+    const up = Math.max(0, 1 - v * 1.75);
+    const crease = Math.pow(0.5 + 0.5 * Math.cos(angle * 18 + up * 5.5), 1.6);
+    const depth = 0.15 * Math.min(1, up * 2.2) * Math.min(1, v * 7);
+    let r = Math.pow(Math.sin(polar), 0.72) * (1 - crease * depth);
+    let y = Math.cos(polar) * (v < 0.5 ? 0.62 : 0.4);
+    if (v < 0.12) {
+      // The pinched knot rises a little from a shallow dimple
+      r = Math.min(r, 0.13 + v * 1.7);
+      y = 0.6 + (0.12 - v) * 0.7;
+    }
+    p.setXYZ(i, -Math.cos(angle) * r * 0.42, y * 0.42, Math.sin(angle) * r * 0.42);
+    c.copy(dough).lerp(filling, Math.max(0, 0.4 - Math.abs(v - 0.55)) * 0.75).lerp(fold, crease * depth * 4.2);
+    c.toArray(colours, i * 3);
   }
+  geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   geo.computeVertexNormals();
+  // Close the seam where the sphere's first and last columns meet
+  const n = geo.attributes.normal;
+  for (let i = 0; i < p.count; i += around + 1) {
+    const mean = new THREE.Vector3().fromBufferAttribute(n, i).add(new THREE.Vector3().fromBufferAttribute(n, i + around)).normalize();
+    n.setXYZ(i, mean.x, mean.y, mean.z);
+    n.setXYZ(i + around, mean.x, mean.y, mean.z);
+  }
   return geo;
 }
 
@@ -2360,6 +2405,38 @@ function paint(w, h, draw) {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
   return map;
+}
+
+// Merge a group's meshes into one per material, so a detailed model costs only a few draw calls
+function bake(group) {
+  group.updateMatrixWorld(true);
+  const inverse = group.matrixWorld.clone().invert();
+  const byMaterial = new Map();
+  const done = [];
+  group.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, o.matrixWorld));
+    if (!byMaterial.has(o.material)) byMaterial.set(o.material, []);
+    byMaterial.get(o.material).push(geo);
+    done.push(o);
+  });
+  for (const o of done) o.removeFromParent();
+  for (const [material, geos] of byMaterial) {
+    const merged = new THREE.BufferGeometry();
+    for (const name of material.vertexColors ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv']) {
+      const size = name === 'uv' ? 2 : 3;
+      const all = new Float32Array(geos.reduce((sum, g) => sum + g.attributes[name].array.length, 0));
+      let at = 0;
+      for (const g of geos) {
+        all.set(g.attributes[name].array, at);
+        at += g.attributes[name].array.length;
+      }
+      merged.setAttribute(name, new THREE.BufferAttribute(all, size));
+    }
+    group.add(new THREE.Mesh(merged, material));
+  }
+  return group;
 }
 
 // Lumpy foliage: darker underneath, lighter on top, with optional blossom
@@ -2443,7 +2520,7 @@ function makeNature() {
       g.add(tree(seed % 2 ? 'flower' : 'broad', (r(1) - 0.5) * 4, -2.3, 0.85 + r(2) * 0.4));
       g.add(tree(seed % 3 ? 'broad' : 'flower', (r(3) - 0.5) * 6, 2.4, 0.7 + r(4) * 0.4));
     }
-    return g;
+    return bake(g);
   };
 }
 
@@ -2510,7 +2587,7 @@ function makeStupa() {
       g.add(mesh(flag, colours[k % 5], dx * q, 8.2 - 7 * q - Math.sin(q * Math.PI) * 0.9, dz * q));
     }
   }
-  return g;
+  return bake(g);
 }
 
 // A couple in Nepali dress, greeting travellers with a namaste
@@ -2574,7 +2651,7 @@ function makeCouple() {
   woman.scale.setScalar(0.94);
   const g = new THREE.Group();
   g.add(man, woman);
-  return g;
+  return bake(g);
 }
 
 // Kathmandu's tangled street wires, one 25 m stretch at a time
@@ -2641,6 +2718,626 @@ function gateTexture(nepali, english) {
     ctx.font = 'bold 50px Georgia, serif';
     ctx.fillText(english, 512, 176, 900);
   });
+}
+
+// Street animals of Nepal, built from simple rounded shapes. They all face +z, towards the player.
+
+// Short directional strokes over a base colour, with optional patches
+function fur(base, dark, patches) {
+  const map = paint(256, 256, (ctx) => {
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, 256, 256);
+    if (patches) {
+      for (let y = 0; y < 256; y += 2) {
+        for (let x = 0; x < 256; x += 2) {
+          if (noise(x / 42 + 3, y / 42 + 8) > 0.6) {
+            ctx.fillStyle = patches;
+            ctx.fillRect(x, y, 2, 2);
+          }
+        }
+      }
+    }
+    for (let i = 0; i < 2600; i++) {
+      ctx.strokeStyle = i % 2 ? dark : 'rgba(255,255,255,0.35)';
+      ctx.globalAlpha = 0.28;
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.random() * 3 - 1.5, y + 5 + Math.random() * 6);
+      ctx.stroke();
+    }
+  });
+  return mat(0xffffff, 0.95, { map });
+}
+
+const ball = new THREE.SphereGeometry(1, 20, 14);
+const blob = (material, x, y, z, sx, sy, sz, rx = 0) => {
+  const m = mesh(ball, material, x, y, z);
+  m.scale.set(sx, sy, sz);
+  m.rotation.x = rx;
+  return m;
+};
+// A tapering limb between two points
+const limb = (material, a, b, r1, r2) => {
+  const from = new THREE.Vector3(...a);
+  const to = new THREE.Vector3(...b);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, from.distanceTo(to), 10), material);
+  m.position.copy(from).add(to).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize());
+  return m;
+};
+const tube = (material, points, r) =>
+  new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 22, r, 7), material);
+const group = (x, y, z, ...parts) => {
+  const g = new THREE.Group();
+  g.add(...parts);
+  bake(g);
+  g.position.set(x, y, z);
+  return g;
+};
+
+function assemble(body, head, tail, legs, stride) {
+  const g = new THREE.Group();
+  g.add(body, head, tail, ...legs);
+  g.userData.animate = (t, pace) => {
+    legs.forEach((leg, i) => (leg.rotation.x = Math.sin(t * stride + (i % 3 ? Math.PI : 0)) * 0.5 * pace));
+    body.position.y = Math.abs(Math.sin(t * stride)) * 0.03 * pace;
+    head.rotation.x = Math.sin(t * stride * 0.5) * 0.07;
+    head.rotation.y = Math.sin(t * 0.9) * 0.22 * (1 - pace);
+    tail.rotation.z = Math.sin(t * 3.1) * 0.25;
+  };
+  return g;
+}
+
+function makeAnimals() {
+  const eye = mat(0x120d0a, 0.15);
+  const horn = mat(0x57493c, 0.5);
+  const cowCoats = [fur('#e4ddcf', '#a89d8a'), fur('#8a5a36', '#4b2d18'), fur('#ece6da', '#9a9184', '#2b2320')];
+  const muzzle = mat(0x6d564b, 0.6);
+  const hoof = mat(0x2b2420, 0.6);
+  const marigold = [mat(0xff8a1f, 0.9), mat(0xffc52e, 0.9)];
+  const tika = mat(0xc4202a, 0.8);
+  const dogCoats = [fur('#b98a55', '#6b4526'), fur('#2f2925', '#0e0b0a'), fur('#d8c7a8', '#8f7650', '#8a5a34')];
+  const rhesus = fur('#8d6f4c', '#4f3a24');
+  const pink = mat(0xc98a78, 0.6);
+  const silver = fur('#b9b4a8', '#77726a');
+  const black = mat(0x1a1817, 0.7);
+
+  const cow = (i) => {
+    const coat = cowCoats[i % 3];
+    const body = group(0, 0, 0,
+      blob(coat, 0, 1.12, 0.1, 0.44, 0.46, 0.95), blob(coat, 0, 1.16, 0.62, 0.4, 0.45, 0.45), blob(coat, 0, 1.18, -0.6, 0.42, 0.43, 0.42),
+      blob(coat, 0, 1.58, 0.5, 0.17, 0.2, 0.27), // the zebu hump
+      limb(coat, [0, 1.25, 0.8], [0, 1.52, 1.28], 0.27, 0.17), blob(coat, 0, 0.98, 0.95, 0.08, 0.28, 0.2),
+      ...Array.from({ length: 16 }, (_, k) => {
+        const a = (k / 16) * Math.PI * 2;
+        return blob(marigold[k % 2], Math.sin(a) * 0.31, 1.33 + Math.cos(a) * 0.29, 1.03 - Math.cos(a) * 0.12, 0.07, 0.07, 0.07);
+      }));
+    const head = group(0, 1.58, 1.32,
+      blob(coat, 0, 0, 0.05, 0.17, 0.2, 0.22), limb(coat, [0, 0, 0.08], [0, -0.2, 0.36], 0.17, 0.11), blob(muzzle, 0, -0.22, 0.38, 0.12, 0.1, 0.09),
+      blob(tika, 0, 0.09, 0.245, 0.03, 0.045, 0.02),
+      ...[-1, 1].flatMap((s) => [
+        blob(eye, s * 0.145, 0.03, 0.17, 0.03, 0.035, 0.03),
+        blob(coat, s * 0.27, 0.05, -0.02, 0.15, 0.06, 0.035),
+        tube(horn, [[s * 0.1, 0.16, 0], [s * 0.24, 0.27, 0], [s * 0.24, 0.46, 0.04]], 0.03),
+        blob(eye, s * 0.05, -0.2, 0.46, 0.018, 0.014, 0.012),
+      ]));
+    const tail = group(0, 1.4, -0.98, tube(coat, [[0, 0, 0], [0, -0.25, -0.1], [0, -0.75, -0.08]], 0.03), blob(hoof, 0, -0.82, -0.08, 0.06, 0.14, 0.06));
+    const legs = [[-0.24, 0.62], [0.24, 0.62], [-0.24, -0.62], [0.24, -0.62]].map(([x, z]) =>
+      group(x, 1, z, limb(coat, [0, 0, 0], [0, -0.48, 0], 0.15, 0.08), limb(coat, [0, -0.46, 0], [0, -0.9, 0], 0.08, 0.06), blob(hoof, 0, -0.93, 0.02, 0.085, 0.07, 0.1)));
+    return assemble(body, head, tail, legs, 5);
+  };
+
+  const dog = (i) => {
+    const coat = dogCoats[i % 3];
+    const body = group(0, 0, 0,
+      blob(coat, 0, 0.6, 0.14, 0.17, 0.2, 0.3), blob(coat, 0, 0.62, -0.18, 0.14, 0.16, 0.3), limb(coat, [0, 0.68, 0.32], [0, 0.88, 0.5], 0.13, 0.09));
+    const head = group(0, 0.92, 0.54,
+      blob(coat, 0, 0, 0, 0.12, 0.12, 0.13), limb(coat, [0, -0.02, 0.06], [0, -0.05, 0.25], 0.075, 0.045), blob(black, 0, -0.035, 0.26, 0.03, 0.025, 0.025),
+      blob(pink, 0, -0.1, 0.19, 0.03, 0.012, 0.06),
+      ...[-1, 1].flatMap((s) => [blob(eye, s * 0.055, 0.035, 0.105, 0.018, 0.02, 0.014), blob(coat, s * 0.085, 0.13, -0.03, 0.035, 0.085, 0.025)]));
+    // The curled tail of a Kathmandu street dog
+    const tail = group(0, 0.7, -0.44, tube(coat, [[0, 0, 0], [0, 0.14, -0.12], [0, 0.32, -0.06], [0, 0.32, 0.1], [0, 0.2, 0.1]], 0.035));
+    const legs = [[-0.1, 0.28], [0.1, 0.28], [-0.1, -0.34], [0.1, -0.34]].map(([x, z]) =>
+      group(x, 0.56, z, limb(coat, [0, 0, 0], [0, -0.28, -0.02], 0.07, 0.04), limb(coat, [0, -0.27, -0.02], [0, -0.52, 0], 0.04, 0.03), blob(coat, 0, -0.53, 0.03, 0.045, 0.03, 0.065)));
+    return assemble(body, head, tail, legs, 13);
+  };
+
+  const primate = (coat, face, size, tailPoints, ruff) => {
+    const body = group(0, 0, 0,
+      blob(coat, 0, 0.62, 0.12, 0.19, 0.22, 0.26), blob(coat, 0, 0.6, -0.2, 0.2, 0.21, 0.26), limb(coat, [0, 0.7, 0.25], [0, 0.86, 0.38], 0.13, 0.1));
+    const head = group(0, 0.94, 0.42,
+      blob(coat, 0, 0.02, -0.02, 0.15, 0.15, 0.14), blob(face, 0, -0.01, 0.075, 0.105, 0.115, 0.07), blob(face, 0, -0.06, 0.13, 0.06, 0.048, 0.05),
+      ...(ruff ? [blob(coat, 0, 0.12, 0.05, 0.12, 0.06, 0.08), blob(coat, 0, -0.11, 0.05, 0.1, 0.06, 0.06)] : []),
+      ...[-1, 1].flatMap((s) => [
+        blob(ruff ? pink : mat(0x8a4a1c, 0.2), s * 0.04, 0.02, 0.135, 0.02, 0.02, 0.012), blob(eye, s * 0.04, 0.02, 0.147, 0.011, 0.012, 0.008),
+        blob(face, s * 0.15, 0.02, 0, 0.025, 0.045, 0.04), blob(coat, s * 0.11, -0.04, 0.04, 0.05, 0.08, 0.05),
+      ]));
+    const tail = group(0, 0.68, -0.42, tube(coat, tailPoints, 0.028));
+    const legs = [[-0.13, 0.24], [0.13, 0.24], [-0.14, -0.26], [0.14, -0.26]].map(([x, z]) =>
+      group(x, 0.6, z, limb(coat, [0, 0, 0], [0, -0.28, 0.03], 0.085, 0.05), limb(coat, [0, -0.27, 0.03], [0, -0.55, 0], 0.05, 0.035), blob(face, 0, -0.57, 0.05, 0.045, 0.028, 0.09)));
+    const g = assemble(body, head, tail, legs, 10);
+    const outer = new THREE.Group();
+    g.scale.setScalar(size);
+    outer.add(g);
+    outer.userData.animate = g.userData.animate;
+    return outer;
+  };
+  const monkey = () => primate(rhesus, pink, 0.88, [[0, 0, 0], [0, 0.1, -0.16], [0, 0.02, -0.34]], false);
+  // Black face, silver coat and the long arched tail
+  const langur = () => primate(silver, black, 1, [[0, 0, 0], [0, 0.32, -0.2], [0, 0.72, -0.1], [0, 0.82, 0.22], [0, 0.6, 0.42]], true);
+  return { cow, dog, monkey, langur };
+}
+
+// Everything standing or walking in the road.
+// type says how to beat it: 'truck' (go round), 'low' (jump) or 'high' (duck).
+
+const block = (w, h, d, material, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
+
+// How many of each to keep ready. len and top are what the carpet can hit.
+const STOCK = {
+  truck: [['goods', 5, 7, 3.3], ['bus', 6, 7, 3.4], ['tempo', 3, 3.4, 2.6], ['taxi', 3, 4, 1.9], ['cow', 5, 2.6, 2]],
+  low: [['rug', 7, 0.9], ['baskets', 5, 0.9], ['pots', 5, 0.9], ['dog', 6, 0.9], ['monkey', 6, 0.9], ['langur', 5, 0.9]],
+  high: [['gate', 11, 0.9], ['shawls', 9, 0.9], ['bamboo', 8, 0.9]],
+};
+const ANIMALS = ['cow', 'dog', 'monkey', 'langur'];
+const VEHICLES = ['goods', 'bus', 'tempo', 'taxi'];
+
+function makeObstacles(deliveryMat) {
+  const gold = mat(BRAND.goldHex, 0.4, { metalness: 0.3 });
+  const dark = mat(0x1a1a22, 0.8);
+  const glass = mat(0x1c2831, 0.12, { metalness: 0.5 });
+  const chrome = mat(0xb9bcc0, 0.3, { metalness: 0.8 });
+  const red = new THREE.MeshBasicMaterial({ color: 0xff4438 });
+  const wood = woodMaterial(0x7a4a30);
+  const bamboo = mat(0xb49a58, 0.7);
+  const wicker = mat(0xffffff, 0.95, {
+    map: paint(128, 128, (ctx) => {
+      for (let y = 0; y < 128; y += 8) {
+        for (let x = 0; x < 128; x += 8) {
+          ctx.fillStyle = (x + y) % 16 ? '#a9804a' : '#6f4d28';
+          ctx.fillRect(x, y, 7, 7);
+        }
+      }
+    }),
+  });
+  const orange = mat(0xf07f1c, 0.55);
+  const greens = mat(0x4d7a33, 0.9);
+  const clay = mat(0xa9522f, 0.85);
+  const skin = mat(0xa86e48, 0.6);
+  const shirt = mat(0xe9e4d8, 0.9);
+  const roll = carpetMaterial(createRugRollTexture(), 16, 12);
+  const cap = mat(0xffffff, 0.8, { map: createSpiralCapTexture() });
+  const sign = new THREE.MeshBasicMaterial({ map: createDuckSignTexture() });
+  const marigold = [mat(0xff8a1f, 0.9), mat(0xffc52e, 0.9)];
+  const wheel = new THREE.CylinderGeometry(0.42, 0.42, 2.3, 16);
+  const flower = new THREE.SphereGeometry(0.13, 8, 6);
+  const animals = makeAnimals();
+
+  const wheels = (zs, r = 1, width = 1) => zs.map((z) => {
+    const w = mesh(wheel, dark, 0, 0.42 * r, z);
+    w.rotation.z = Math.PI / 2;
+    w.scale.set(r, width, r);
+    return w;
+  });
+
+  const trucks = [['#2b5f4c', 'HORN PLEASE'], ['#2c4f78', 'नेपाल घुमौं'], ['#94402c', 'VISIT NEPAL']].map(([c, text]) => ({
+    side: mat(c, 0.38, { metalness: 0.35 }),
+    back: mat(0xffffff, 0.6, { map: createTruckTexture(c, text) }),
+  }));
+  trucks.push({ side: mat(BRAND.navyHex, 0.38, { metalness: 0.35 }), back: deliveryMat });
+  const tarp = mat(0x4a5148, 0.95);
+
+  // Local buses, painted by route
+  const buses = [['#1f5fa8', '#f1efe8', 'काठमाडौं – पोखरा'], ['#2f7d4f', '#f3e9c9', 'पाटन – थमेल'], ['#b5352f', '#f1efe8', 'काठमाडौं – लुम्बिनी']].map(([main, band, route]) => ({
+    paint: mat(main, 0.35, { metalness: 0.3 }),
+    side: mat(0xffffff, 0.4, {
+      map: paint(1024, 384, (ctx) => {
+        ctx.fillStyle = main;
+        ctx.fillRect(0, 0, 1024, 384);
+        ctx.fillStyle = band;
+        ctx.fillRect(0, 190, 1024, 70);
+        for (let k = 0; k < 7; k++) {
+          ctx.fillStyle = '#15202a';
+          ctx.beginPath();
+          ctx.roundRect(24 + k * 142, 48, 122, 118, 12);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(190,220,240,0.22)';
+          ctx.fillRect(36 + k * 142, 58, 30, 98);
+        }
+        ctx.fillStyle = main;
+        ctx.font = 'bold 52px "Kohinoor Devanagari", "Noto Sans Devanagari", Mangal, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(route, 512, 227, 900);
+      }),
+    }),
+    back: mat(0xffffff, 0.45, {
+      map: paint(384, 448, (ctx) => {
+        ctx.fillStyle = main;
+        ctx.fillRect(0, 0, 384, 448);
+        ctx.fillStyle = '#15202a';
+        ctx.beginPath();
+        ctx.roundRect(46, 50, 292, 130, 22);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(190,220,240,0.2)';
+        ctx.fillRect(70, 60, 60, 110);
+        ctx.fillStyle = band;
+        ctx.fillRect(0, 204, 384, 82);
+        ctx.fillStyle = main;
+        ctx.font = 'bold 42px "Kohinoor Devanagari", "Noto Sans Devanagari", Mangal, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(route, 192, 246, 350);
+        ctx.fillStyle = '#f2c138';
+        ctx.fillRect(122, 338, 140, 50);
+        ctx.fillStyle = '#1b1b1b';
+        ctx.font = 'bold 30px "Kohinoor Devanagari", Mangal, sans-serif';
+        ctx.fillText('बा २ ख ७०', 192, 364, 130);
+      }),
+    }),
+  }));
+
+  const shawls = ['#8e2437', '#23566b', '#c07a2c', '#5a2f6b'].map((c, i) => mat(0xffffff, 0.9, {
+    side: THREE.DoubleSide,
+    map: paint(128, 192, (ctx) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 128, 192);
+      ctx.strokeStyle = ['#e8c87a', '#e9dcc0', '#5b1d1f', '#e89aa0'][i];
+      ctx.lineWidth = 3;
+      for (const y of [14, 22, 160, 170]) ctx.strokeRect(-4, y, 136, 0.5);
+      for (let x = 8; x < 128; x += 24) {
+        ctx.beginPath();
+        ctx.ellipse(x + 4, 140, 6, 12, 0.4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }),
+  }));
+  shawls.push(mat(0xffffff, 0.9, { side: THREE.DoubleSide, map: createDhakaTexture() }));
+  const cloth = new THREE.PlaneGeometry(0.5, 1.2, 6, 6);
+  const cp = cloth.attributes.position;
+  for (let k = 0; k < cp.count; k++) cp.setZ(k, Math.sin(cp.getX(k) * 14) * 0.05 * (0.7 - cp.getY(k)));
+  cloth.computeVertexNormals();
+
+  const potGeo = new THREE.LatheGeometry(
+    [[0, 0], [0.2, 0], [0.36, 0.2], [0.38, 0.36], [0.26, 0.55], [0.17, 0.6], [0.23, 0.7], [0.19, 0.7]].map(([x, y]) => new THREE.Vector2(x, y)), 22);
+  const basketGeo = new THREE.CylinderGeometry(0.42, 0.26, 0.66, 18, 1, true);
+
+  const build = {
+    goods: (g, i) => {
+      const t = trucks[i % trucks.length];
+      g.add(block(2.15, 2.3, 5.1, [t.side, t.side, t.side, t.side, t.back, t.side], 0, 1.75, 0.95), block(2.05, 1.9, 1.5, t.side, 0, 1.5, -2.6));
+      g.add(block(2.22, 0.1, 5.2, tarp, 0, 2.94, 0.95), block(2.26, 0.12, 0.12, gold, 0, 2.92, 3.5), block(2.15, 0.22, 0.2, dark, 0, 0.5, 3.45));
+      for (const x of [-0.82, 0.82]) g.add(block(0.3, 0.2, 0.06, red, x, 0.78, 3.52));
+      g.add(...wheels([-2.4, 1.2, 2.5]));
+    },
+    bus: (g, i) => {
+      const b = buses[i % buses.length];
+      g.add(block(2.2, 2.35, 6.7, [b.side, b.side, b.paint, dark, b.back, b.paint], 0, 1.72, 0.1), block(2.05, 0.14, 6.5, b.paint, 0, 2.95, 0.1));
+      g.add(block(2.24, 0.26, 0.22, chrome, 0, 0.55, 3.45), ...wheels([-2.2, 2.2]));
+      for (const x of [-0.88, 0.88]) g.add(block(0.24, 0.36, 0.06, red, x, 1.02, 3.47));
+      // Roof rack with luggage, and a ladder up to it
+      for (const x of [-0.95, 0.95]) g.add(block(0.05, 0.05, 5.6, chrome, x, 3.26, 0.2));
+      for (let k = 0; k < 6; k++) {
+        g.add(block(1.95, 0.05, 0.05, chrome, 0, 3.12, -2.4 + k * 1.05));
+        g.add(block(0.62 + (k % 3) * 0.2, 0.32 + (k % 2) * 0.12, 0.72, [tarp, clay, greens, wicker][(k + i) % 4], ((k % 3) - 1) * 0.42, 3.28, -2.2 + k * 0.95));
+      }
+      for (const x of [0.5, 0.78]) g.add(block(0.04, 2.3, 0.04, chrome, x, 1.95, 3.52));
+      for (let k = 0; k < 6; k++) g.add(block(0.3, 0.04, 0.04, chrome, 0.64, 1 + k * 0.38, 3.52));
+      // The driver leans out of the window, one arm raised
+      const head = mesh(new THREE.SphereGeometry(0.17, 16, 12), skin, 1.24, 2.35, -2.3);
+      const topi = mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.17, 16), shawls[4], 1.24, 2.54, -2.3);
+      const arm = mesh(new THREE.CapsuleGeometry(0.06, 0.5, 4, 8), shirt, 1.42, 2.3, -2.1);
+      arm.rotation.z = -0.5;
+      g.add(head, topi, arm, mesh(new THREE.SphereGeometry(0.08, 10, 8), skin, 1.57, 2.6, -2.1), mesh(new THREE.SphereGeometry(0.22, 14, 10), shirt, 1.12, 2.08, -2.3));
+    },
+    tempo: (g, i) => {
+      const body = i % 2 ? buses[1].paint : mat(0xe9e6dc, 0.45);
+      g.add(block(1.65, 0.75, 2.7, body, 0, 0.95, 0.1), block(1.65, 0.14, 2.9, body, 0, 2.3, 0.05), block(1.5, 0.82, 2.5, glass, 0, 1.78, 0.05));
+      for (const x of [-0.78, 0.78]) for (const z of [-1.15, 0.1, 1.38]) g.add(block(0.08, 0.95, 0.08, body, x, 1.8, z));
+      g.add(block(1.3, 0.3, 0.06, gold, 0, 1.05, 1.48), block(1.7, 0.12, 0.24, dark, 0, 0.56, 1.5), ...wheels([1], 0.75, 0.72), ...wheels([-1.2], 0.75, 0.12));
+      for (const x of [-0.66, 0.66]) g.add(block(0.18, 0.18, 0.06, red, x, 0.78, 1.48));
+    },
+    taxi: (g) => {
+      const white = mat(0xeeeeea, 0.25, { metalness: 0.2 });
+      const lower = mesh(new THREE.CapsuleGeometry(0.42, 2.9, 8, 18), white, 0, 0.72, 0);
+      lower.rotation.x = Math.PI / 2;
+      lower.scale.set(1.95, 1, 0.8);
+      const cabin = mesh(new THREE.CylinderGeometry(0.95, 1.25, 0.62, 4, 1), glass, 0, 1.32, 0.15);
+      cabin.rotation.y = Math.PI / 4;
+      cabin.geometry.rotateY(Math.PI / 4);
+      cabin.rotation.y = 0;
+      cabin.scale.set(0.86, 1, 1.25);
+      g.add(lower, cabin, block(1.12, 0.06, 1.65, white, 0, 1.65, 0.15), block(0.62, 0.2, 0.24, gold, 0, 1.79, 0.1));
+      g.add(block(1.5, 0.14, 0.14, dark, 0, 0.5, 1.82), block(0.5, 0.18, 0.05, gold, 0, 0.7, 1.87), ...wheels([-1.15, 1.15], 0.72, 0.68));
+      for (const x of [-0.62, 0.62]) g.add(block(0.24, 0.17, 0.08, red, x, 0.86, 1.72));
+    },
+    rug: (g) => {
+      const r = mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.35, 20), [roll, cap, cap], 0, 0.46, 0);
+      r.rotation.z = Math.PI / 2;
+      g.add(r);
+    },
+    // Porters' doko baskets of oranges and greens
+    baskets: (g) => {
+      for (const [k, x] of [-0.82, 0, 0.82].entries()) {
+        g.add(mesh(basketGeo, wicker, x, 0.33, (k % 2) * 0.2));
+        for (let n = 0; n < 9; n++) {
+          const a = n * 2.4;
+          const r = n ? 0.11 + (n % 3) * 0.08 : 0;
+          g.add(mesh(new THREE.SphereGeometry(k === 1 ? 0.14 : 0.115, 10, 8), k === 1 ? greens : orange, x + Math.cos(a) * r, 0.68 + (0.26 - r) * 0.5, (k % 2) * 0.2 + Math.sin(a) * r));
+        }
+      }
+    },
+    // Bhaktapur pottery drying in the road
+    pots: (g) => {
+      for (const [x, z, s] of [[-0.9, 0.1, 1.1], [-0.25, -0.2, 1.3], [0.45, 0.15, 1.15], [1, -0.1, 0.95], [-0.55, 0.42, 0.7], [0.12, 0.48, 0.65], [0.78, 0.5, 0.7]]) {
+        const p = mesh(potGeo, clay, x, 0, z);
+        p.scale.setScalar(s);
+        g.add(p);
+      }
+    },
+    gate: (g) => {
+      for (const x of [-1.15, 1.15]) g.add(block(0.16, 3.5, 0.16, wood, x, 1.75, 0));
+      g.add(block(2.6, 1.5, 0.22, wood, 0, 2.55, 0), block(2.2, 0.62, 0.06, sign, 0, 2.55, 0.15));
+      for (let k = 0; k < 11; k++) {
+        const x = -1.1 + k * 0.22;
+        g.add(mesh(flower, marigold[k % 2], x, 1.72 + x * x * 0.12, 0.16));
+      }
+    },
+    // Pashmina and dhaka hung out for sale
+    shawls: (g, i) => {
+      const pole = new THREE.CylinderGeometry(0.06, 0.075, 3.4, 10);
+      for (const x of [-1.2, 1.2]) g.add(mesh(pole, bamboo, x, 1.7, 0));
+      const bar = mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.7, 10), bamboo, 0, 3.05, 0);
+      bar.rotation.z = Math.PI / 2;
+      g.add(bar);
+      for (let k = 0; k < 4; k++) g.add(mesh(cloth, shawls[(k + i) % 5], -0.84 + k * 0.56, 2.43, 0));
+      g.add(block(1.3, 0.36, 0.05, sign, 0, 3.3, 0.05));
+    },
+    // Builders' bamboo scaffold, with a langur sitting on top
+    bamboo: (g) => {
+      const pole = (len, x, y, z, across) => {
+        const p = mesh(new THREE.CylinderGeometry(0.055, 0.065, len, 9), bamboo, x, y, z);
+        if (across) p.rotation.z = Math.PI / 2;
+        return p;
+      };
+      for (const x of [-1.15, 1.15]) g.add(pole(3.5, x, 1.75, 0));
+      for (const y of [1.85, 2.2, 2.55, 2.9, 3.2]) g.add(pole(2.7, 0, y, 0.05, true));
+      g.add(block(1.7, 0.48, 0.05, sign, 0, 2.5, 0.14));
+    },
+  };
+
+  const pools = {};
+  for (const [type, kinds] of Object.entries(STOCK)) {
+    pools[type] = kinds.flatMap(([kind, count, len, top]) =>
+      Array.from({ length: count }, (_, i) => {
+        const g = animals[kind] ? animals[kind](i) : new THREE.Group();
+        if (build[kind]) build[kind](g, i);
+        if (kind === 'bamboo') {
+          bake(g);
+          const rider = animals.langur();
+          rider.position.set(i % 2 ? 0.5 : -0.5, 3.25, 0);
+          rider.scale.setScalar(0.85);
+          g.add(rider);
+          g.userData.animate = (t) => rider.userData.animate(t, 0);
+        } else if (!animals[kind]) bake(g);
+        Object.assign(g.userData, { kind, len, top });
+        g.visible = false;
+        return g;
+      })
+    );
+  }
+  return pools;
+}
+
+// Building types beyond the brick townhouse: painted concrete, Rana-era stucco and stone lodges.
+
+const W = 512;
+const H = 768;
+const DEVANAGARI = '"Kohinoor Devanagari", "Noto Sans Devanagari", Mangal, sans-serif';
+const SHOPS = [['मम घर', '#b5352f'], ['चिया पसल', '#2f6b45'], ['Guest House', '#1f4f8a'], ['Trekking Gear', '#c2701c'], ['पुस्तक पसल', '#5a2f6b'], ['Thakali Kitchen', '#8e2437']];
+
+// Draws colour and height together, then returns a finished wall material
+function facade(draw, roughness = 0.88) {
+  const [c, ctx] = canvas(W, H);
+  const [hc, hctx] = canvas(W, H);
+  const rect = (x, y, w, h, colour, height) => {
+    ctx.fillStyle = colour;
+    ctx.fillRect(x, y, w, h);
+    hctx.fillStyle = grey(height);
+    hctx.fillRect(x, y, w, h);
+  };
+  draw(ctx, hctx, rect);
+  weather(ctx, W, H, 0.08, 0.28);
+  return new THREE.MeshStandardMaterial({ map: texture(c), normalMap: normalMap(hc, 2.4), roughness });
+}
+
+const glassFill = (ctx, x, y, w, h, lit) => {
+  const g = ctx.createLinearGradient(x, y, x + w * 0.5, y + h);
+  g.addColorStop(0, lit ? '#f4c878' : '#6f8aa0');
+  g.addColorStop(1, lit ? '#a5672c' : '#1a2530');
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h);
+};
+const signText = (ctx, text, x, y, size, width) => {
+  ctx.fillStyle = '#fff6e2';
+  ctx.font = `bold ${size}px ${DEVANAGARI}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y, width);
+};
+
+function concreteFront(colour, seed) {
+  return facade((ctx, hctx, rect) => {
+    rect(0, 0, W, H, colour, 150);
+    for (const y of [0, 250, 500]) rect(0, y + 226, W, 22, shade(colour, 1.35), 225);
+    for (const [row, y] of [30, 280].entries()) {
+      for (let i = 0; i < 3; i++) {
+        const x = 34 + i * 160;
+        const door = i === 1;
+        rect(x - 8, y - 8, 138, door ? 200 : 148, '#efeae0', 215);
+        glassFill(ctx, x, y, 122, door ? 188 : 132, (i + row + seed) % 4 === 0);
+        rect(x + 58, y, 6, door ? 188 : 132, '#dcd8ce', 200);
+        // Window grille
+        if (!door) for (let k = 0; k < 5; k++) rect(x, y + 14 + k * 26, 122, 3, '#3a3f45', 235);
+      }
+    }
+    // Two shops with roller shutters and hand-painted signs
+    for (const [k, x] of [14, 264].entries()) {
+      const [name, back] = SHOPS[(seed + k) % SHOPS.length];
+      rect(x, 520, 234, 62, back, 245);
+      signText(ctx, name, x + 117, 552, 36, 216);
+      const open = (seed + k) % 2;
+      rect(x + 6, 592, 222, 176, open ? '#1a1512' : '#8b9197', open ? 30 : 160);
+      if (open) {
+        for (let n = 0; n < 15; n++) rect(x + 14 + n * 14, 690 - ((n * 37) % 60), 11, 78 + ((n * 37) % 60), ['#a5442f', '#c79a3c', '#3f6f7a', '#d9cdb4'][n % 4], 110);
+      } else for (let y = 598; y < 768; y += 12) rect(x + 6, y, 222, 5, '#6e757b', 215);
+    }
+  });
+}
+
+// Whitewashed palace style, with columns, arches and green shutters
+function ranaFront() {
+  return facade((ctx, hctx, rect) => {
+    rect(0, 0, W, H, '#ece5d6', 140);
+    for (const y of [0, 372, 744]) {
+      rect(0, y, W, 16, '#fbf7ec', 245);
+      rect(0, y + 16, W, 7, '#b9b09d', 90);
+    }
+    for (const y of [44, 418]) {
+      for (let i = 0; i < 3; i++) {
+        const x = 52 + i * 152;
+        for (const [k, dy, colour, lum] of [[ctx, 0, '#fbf7ec', 0], [hctx, 0, grey(225), 0]]) {
+          k.fillStyle = colour;
+          k.beginPath();
+          k.arc(x + 52, y + 62 + dy, 64 + lum, Math.PI, 0);
+          k.fill();
+        }
+        rect(x - 12, y + 62, 128, 246, '#fbf7ec', 225);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x + 52, y + 62, 48, Math.PI, 0);
+        ctx.rect(x + 4, y + 62, 96, 236);
+        ctx.clip();
+        glassFill(ctx, x, y, 104, 300, i === 1);
+        ctx.restore();
+        for (const sx of [x + 4, x + 74]) {
+          rect(sx, y + 74, 26, 224, '#3f6b57', 210);
+          for (let q = 0; q < 15; q++) rect(sx + 3, y + 80 + q * 14.5, 20, 4, '#2b4c3e', 120);
+        }
+        rect(x + 49, y + 16, 5, 282, '#fbf7ec', 230);
+      }
+      // Fluted columns between the windows
+      for (const x of [6, 158, 310, 462]) {
+        rect(x, y - 14, 40, 322, '#f8f3e7', 250);
+        for (const f of [9, 19, 29]) rect(x + f, y + 6, 3, 280, '#cfc6b4', 150);
+        rect(x - 5, y - 18, 50, 14, '#fffaf0', 255);
+        rect(x - 5, y + 296, 50, 14, '#fffaf0', 255);
+      }
+    }
+  });
+}
+
+// Dry-stone mountain lodge with painted window frames
+function lodgeFront(seed) {
+  return facade((ctx, hctx, rect) => {
+    bricks(ctx, hctx, W, H, '#8d8a83', 74, 34);
+    const trim = ['#2f6ea3', '#2f7d5a', '#b5442f'][seed % 3];
+    for (const y of [70, 470]) {
+      for (let i = 0; i < 3; i++) {
+        if (y > 400 && i === 1) continue;
+        const x = 44 + i * 158;
+        rect(x - 14, y - 14, 138, 188, '#f2ece0', 235);
+        rect(x - 4, y - 4, 118, 168, trim, 245);
+        glassFill(ctx, x + 8, y + 8, 94, 144, i !== 1);
+        rect(x + 52, y + 8, 6, 144, trim, 240);
+        rect(x + 8, y + 72, 94, 6, trim, 240);
+      }
+    }
+    rect(196, 470, 122, 298, '#f2ece0', 235);
+    rect(208, 484, 98, 284, trim, 215);
+    rect(56, 330, 400, 84, '#5b3a22', 250);
+    signText(ctx, ['Himalayan Lodge', 'चिया · मम · खाना', 'Lake View Lodge'][seed % 3], 256, 374, 44, 370);
+  });
+}
+
+const slab = (w, h, d, material, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
+
+// Returns builders of (index, side); every building sits on a 6 x 8.8 m plot
+function makeBuildings() {
+  const paints = ['#d9a08c', '#8fb3a8', '#dcc27a', '#a9b7cf'];
+  const concrete = paints.map((c, i) => ({ front: concreteFront(c, i * 2 + 1), wall: mat(c, 0.92) }));
+  const ledge = mat(0xcfc9bd, 0.9);
+  const steel = mat(0x4b5057, 0.5, { metalness: 0.5 });
+  const tank = mat(0x17181a, 0.5);
+  const rana = { front: ranaFront(), wall: mat(0xe4dccb, 0.9) };
+  const lodges = [0, 1, 2].map(lodgeFront);
+  const stone = mat(0x86837c, 0.95);
+  const tin = [mat(0x2f6ea3, 0.45, { metalness: 0.4 }), mat(0x3b7a5c, 0.45, { metalness: 0.4 }), mat(0xa5442f, 0.45, { metalness: 0.4 })];
+
+  const shell = (h, front, wall, side) => {
+    const mats = [wall, wall, wall, wall, wall, wall];
+    mats[side > 0 ? 1 : 0] = front;
+    return slab(6, h, 8.8, mats, 0, h / 2, 0);
+  };
+
+  const modern = (i, side) => {
+    const g = new THREE.Group();
+    const c = concrete[(i + (side > 0 ? 2 : 0)) % concrete.length];
+    const h = 8.6 + (i % 3) * 1.3;
+    const parts = new THREE.Group();
+    for (const [x, z, w, d] of [[0, 4.35, 6.2, 0.18], [0, -4.35, 6.2, 0.18], [3, 0, 0.18, 8.8], [-3, 0, 0.18, 8.8]]) parts.add(slab(w, 0.8, d, c.wall, x, h + 0.35, z));
+    // Balconies with railings on both upper floors
+    for (const y of [h * 0.375, h * 0.7]) {
+      const x = -side * 3.45;
+      parts.add(slab(1, 0.16, 6.6, ledge, x, y, 0), slab(0.06, 0.06, 6.6, steel, x - side * 0.46, y + 0.95, 0));
+      for (let k = 0; k <= 16; k++) parts.add(slab(0.035, 0.9, 0.035, steel, x - side * 0.46, y + 0.5, -3.25 + k * 0.406));
+    }
+    // Rooftop water tank, as on every Kathmandu roof
+    parts.add(slab(1.5, 0.9, 1.5, ledge, side * 0.8, h + 0.5, -2), mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.5, 18), tank, side * 0.8, h + 1.7, -2));
+    for (const [x, z] of [[-2.7, 4], [2.7, 4], [-2.7, -4], [2.7, -4]]) parts.add(slab(0.05, 1.5, 0.05, steel, x, h + 1.2, z));
+    g.add(shell(h, c.front, c.wall, side), bake(parts));
+    return g;
+  };
+
+  const palace = (i, side) => {
+    const h = 9.4;
+    const parts = new THREE.Group();
+    parts.add(slab(6.7, 0.35, 9.4, rana.wall, 0, h + 0.1, 0), slab(6.4, 0.18, 0.14, rana.wall, 0, h + 1.05, 4.5), slab(0.16, 0.18, 9.1, rana.wall, -side * 3.1, h + 1.05, 0));
+    for (let k = 0; k < 15; k++) parts.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.75, 8), rana.wall, -side * 3.1, h + 0.62, -4.3 + k * 0.614));
+    const gable = mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.3, 3), rana.wall, -side * 2.9, h + 1.3, 0);
+    gable.rotation.set(0, 0, Math.PI / 2);
+    gable.scale.set(0.8, 1, 1.4);
+    parts.add(gable);
+    const g = new THREE.Group();
+    g.add(shell(h, rana.front, rana.wall, side), bake(parts));
+    return g;
+  };
+
+  const lodge = (i, side) => {
+    const h = 5.2;
+    const k = (i + (side > 0 ? 1 : 0)) % 3;
+    const parts = new THREE.Group();
+    // Pitched tin roof, ridge along the street
+    for (const s of [-1, 1]) {
+      const pane = slab(4.1, 0.1, 9.8, tin[k], s * 1.75, h + 0.85, 0);
+      pane.rotation.z = -s * 0.46;
+      parts.add(pane);
+    }
+    for (const z of [-4.3, 4.3]) {
+      const end = new THREE.Shape([new THREE.Vector2(-3, 0), new THREE.Vector2(3, 0), new THREE.Vector2(0, 1.55)]);
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(end), stone);
+      m.position.set(0, h, z);
+      if (z < 0) m.rotation.y = Math.PI;
+      parts.add(m);
+    }
+    parts.add(slab(0.7, 1.7, 0.7, stone, side * 1.4, h + 1.3, -2.6));
+    const g = new THREE.Group();
+    g.add(shell(h, lodges[k], stone, side), bake(parts));
+    return g;
+  };
+  return { modern, palace, lodge };
 }
 
 
@@ -2874,6 +3571,7 @@ class GameWorld {
     };
 
     const grove = makeNature();
+    const { modern, palace, lodge } = makeBuildings();
     const stupa = makeStupa();
     const count = 15;
     const step = 10;
@@ -2897,7 +3595,7 @@ class GameWorld {
           const spire = new THREE.Mesh(new THREE.ConeGeometry(0.3, 2, 8), goldMat);
           spire.position.y = 11.3;
           temple.add(spire);
-          temple.scale.setScalar(0.92);
+          bake(temple).scale.setScalar(0.92);
           const dome = stupa.clone();
           g.add(temple, dome);
           g.position.x = side * 12.4;
@@ -2915,13 +3613,20 @@ class GameWorld {
         house.add(box(6, h, 8.8, mats, 0, h / 2, 0), box(7.6, 0.5, 9.6, roofMat, 0, h + 0.2, 0), box(5, 0.9, 7, woodMat, 0, h + 0.8, 0));
         const shop = i % 7 === 1;
         if (shop) showroom(house, side);
-        g.add(house, trees, pines);
+        // Kathmandu mixes old brick with concrete and palaces; the hills have stone lodges
+        const newer = i % 5 === 2 ? palace(i, side) : modern(i, side);
+        const mixed = !shop && i % 2 === 0;
+        const inn = lodge(i, side);
+        g.add(house, newer, inn, trees, pines);
         g.position.x = side * 10.6;
         const rank = ((i * 5 + (side > 0 ? 2 : 0)) % 11) / 11;
         place(g, z, count * step, (zone) => {
-          house.visible = shop || (rank >= zone.open && !(zone.lake && side < 0));
-          trees.visible = !house.visible && !zone.pines;
-          pines.visible = !house.visible && !!zone.pines;
+          const built = shop || (rank >= zone.open && !(zone.lake && side < 0));
+          newer.visible = built && mixed && zone.name === 'Kathmandu';
+          inn.visible = built && !shop && zone.open > 0;
+          house.visible = built && !newer.visible && !inn.visible;
+          trees.visible = !built && !zone.pines;
+          pines.visible = !built && !!zone.pines;
         });
       }
     }
@@ -3137,75 +3842,15 @@ class GameWorld {
   }
 
   _buildObstacles() {
-    const gold = std(BRAND.goldHex, 0.4, { metalness: 0.3 });
-    const dark = std(0x1a1a22, 0.8);
-    const tarp = std(0x4a5148, 0.95);
-    const red = new THREE.MeshBasicMaterial({ color: 0xff4438 });
-    const wood = woodMaterial(0x7a4a30);
-    const roll = carpetMaterial(createRugRollTexture(), 16, 12);
-    const cap = std(0xffffff, 0.8, { map: createSpiralCapTexture() });
-    const sign = new THREE.MeshBasicMaterial({ map: createDuckSignTexture() });
-    const marigold = [std(0xff8a1f, 0.9), std(0xffc52e, 0.9)];
-    const trucks = [['#2b5f4c', 'HORN PLEASE'], ['#2c4f78', 'नेपाल घुमौं'], ['#94402c', 'VISIT NEPAL']].map(([c, text]) => ({
-      side: std(c, 0.38, { metalness: 0.35 }),
-      back: std(0xffffff, 0.6, { map: createTruckTexture(c, text) }),
-    }));
     this.deliveryMat = std(0xffffff, 0.6, { map: createDeliveryTexture() });
-    trucks.push({ side: std(BRAND.navyHex, 0.38, { metalness: 0.35 }), back: this.deliveryMat });
-    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 2.3, 14);
-    const flowerGeo = new THREE.SphereGeometry(0.13, 8, 6);
-    const rollGeo = new THREE.CylinderGeometry(0.45, 0.45, 2.35, 20);
-
-    const build = {
-      truck: (i) => {
-        const t = trucks[i % trucks.length];
-        const g = new THREE.Group();
-        g.add(box(2.15, 2.3, 5.1, [t.side, t.side, t.side, t.side, t.back, t.side], 0, 1.75, 0.95));
-        g.add(box(2.05, 1.9, 1.5, t.side, 0, 1.5, -2.6), box(2.22, 0.1, 5.2, tarp, 0, 2.94, 0.95), box(2.26, 0.12, 0.12, gold, 0, 2.92, 3.5));
-        g.add(box(2.15, 0.22, 0.2, dark, 0, 0.5, 3.45));
-        for (const x of [-0.82, 0.82]) g.add(box(0.3, 0.2, 0.06, red, x, 0.78, 3.52));
-        for (const z of [-2.4, 1.2, 2.5]) {
-          const w = new THREE.Mesh(wheelGeo, dark);
-          w.rotation.z = Math.PI / 2;
-          w.position.set(0, 0.42, z);
-          g.add(w);
-        }
-        return g;
-      },
-      low: () => {
-        const g = new THREE.Group();
-        const r = new THREE.Mesh(rollGeo, [roll, cap, cap]);
-        r.rotation.z = Math.PI / 2;
-        r.position.y = 0.46;
-        g.add(r);
-        return g;
-      },
-      high: () => {
-        const g = new THREE.Group();
-        for (const x of [-1.15, 1.15]) g.add(box(0.16, 3.5, 0.16, wood, x, 1.75, 0));
-        g.add(box(2.6, 1.5, 0.22, wood, 0, 2.55, 0), box(2.2, 0.62, 0.06, sign, 0, 2.55, 0.15));
-        for (let k = 0; k < 11; k++) {
-          const f = new THREE.Mesh(flowerGeo, marigold[k % 2]);
-          const x = -1.1 + k * 0.22;
-          f.position.set(x, 1.72 + x * x * 0.12, 0.16);
-          g.add(f);
-        }
-        return g;
-      },
-    };
-    this.pools = {};
-    for (const [type, n] of [['truck', 16], ['low', 26], ['high', 26]]) {
-      this.pools[type] = Array.from({ length: n }, (_, i) => {
-        const mesh = build[type](i);
-        mesh.visible = false;
-        this.scene.add(mesh);
-        return mesh;
-      });
-    }
+    this.pools = makeObstacles(this.deliveryMat);
+    for (const pool of Object.values(this.pools)) this.scene.add(...pool);
   }
 
   takeObstacle(type) {
-    return this.pools[type].pop() || null;
+    // Any one that is free, so the street stays varied
+    const pool = this.pools[type];
+    return pool.splice(Math.floor(Math.random() * pool.length), 1)[0] || null;
   }
 
   releaseObstacle(type, mesh) {
@@ -3215,12 +3860,15 @@ class GameWorld {
 
   _buildMomos() {
     const dough = new THREE.MeshPhysicalMaterial({
-      color: 0xf3e2c0,
-      roughness: 0.42,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.4,
-      emissive: 0x5a3c1c,
-      emissiveIntensity: 0.22,
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.38,
+      clearcoat: 0.45, // damp from the steamer
+      clearcoatRoughness: 0.35,
+      sheen: 0.4,
+      sheenColor: new THREE.Color(0xffe9c8),
+      emissive: 0x4a3218,
+      emissiveIntensity: 0.25,
     });
     const plate = std(0xd9a441, 0.25, { metalness: 0.85, emissive: 0x7a4c0c, emissiveIntensity: 0.45 });
     const ringGeo = new THREE.TorusGeometry(0.47, 0.035, 8, 28);
@@ -3522,7 +4170,20 @@ class GameWorld {
     });
 
     for (const o of s.obstacles) {
-      o.mesh.position.set(o.lane * LANE_W, 0, s.dist - o.s);
+      const { animate } = o.mesh.userData;
+      let x = o.lane * LANE_W;
+      let pace = 0;
+      if (o.from) {
+        // Animals wander in from the side and are settled in their lane with over a second to spare
+        const settle = Math.max(26, s.speed * 1.15);
+        const k = Math.max(0, Math.min(1, (o.s - s.dist - settle) / 34));
+        x += o.from * k;
+        pace = k > 0 && k < 1 ? 1 : 0;
+        const heading = pace ? -Math.sign(o.from) * 1.25 : 0;
+        o.mesh.rotation.y += (heading - o.mesh.rotation.y) * Math.min(1, dt * 7);
+      }
+      animate?.(t + o.s, pace || (o.from ? 0.35 : 0));
+      o.mesh.position.set(x, 0, s.dist - o.s);
       o.mesh.visible = true;
     }
 
@@ -3531,7 +4192,7 @@ class GameWorld {
     for (const m of s.momos) {
       if (n >= MAX_MOMOS) break;
       d.position.set(m.x, m.y + Math.sin(t * 4 + m.s) * 0.06, m.z);
-      d.rotation.y = t * 2.6 + m.s * 0.15;
+      d.rotation.set(0.55, t * 1.6 + m.s * 0.15, 0); // tipped forward to show the pleats
       d.updateMatrix();
       for (const mesh of this.momoMeshes) mesh.setMatrixAt(n, d.matrix);
       n++;
@@ -3630,6 +4291,8 @@ const PRIZE_DISTANCE = 300; // no prize for crashing straight away
 const PLACES = ['1st', '2nd', '3rd'];
 const MODALS = ['modal-shop', 'modal-awards'];
 const CLOSE_LINES = ['Dhanai bachyo!', 'Khatra!', 'Close call!', 'Babal move!'];
+// What a driver shouts out of the window when you cut past: change it here and in i18n.js
+const DRIVER_SHOUT = 'Maa chikni!';
 const CRASH_LINES = ['Ek choti feri!', 'So close, dai!', 'Chiya break, then rematch.', 'One more run?'];
 
 const $ = (id) => document.getElementById(id);
@@ -3873,7 +4536,7 @@ class CarpetRush {
     this._achieve('score', score);
     // The end screen sums the run up, so clear anything still floating over it
     this.toasts = [];
-    $('toast').hidden = $('hint').hidden = true;
+    $('toast').hidden = $('hint').hidden = $('shout').hidden = true;
     saveProgress(p);
 
     this.summary = { score, isBest, place, prize, line: isBest ? 'New personal best. Dami!' : pick(CRASH_LINES) };
@@ -3926,9 +4589,17 @@ class CarpetRush {
 
   // ---------- Course ----------
 
-  _place(type, lane, s) {
+  // open: lanes in this row an animal may walk across to reach its own
+  _place(type, lane, s, open = []) {
     const mesh = this.world.takeObstacle(type);
-    if (mesh) this.obstacles.push({ type, lane, s, len: type === 'truck' ? TRUCK_LEN : 0.9, mesh, passed: false });
+    if (!mesh) return;
+    const { kind, len, top } = mesh.userData;
+    let from = 0;
+    if (ANIMALS.includes(kind)) {
+      from = lane ? lane * 3.6 : (pick(open.filter((l) => l !== 0)) ?? 0) * LANE_W;
+      mesh.rotation.y = 0;
+    }
+    this.obstacles.push({ type, kind, lane, s, len, top, from, mesh, passed: false });
   }
 
   _spawnRow() {
@@ -3958,8 +4629,9 @@ class CarpetRush {
 
     const hasTruck = row.includes('truck');
     // Trucks extend away from s; everything else sits on the line
+    const clear = lanes.filter((_, i) => row[i] === 'free');
     row.forEach((type, i) => {
-      if (type !== 'free') this._place(type, lanes[i], type === 'truck' ? s + TRUCK_LEN / 2 : s);
+      if (type !== 'free') this._place(type, lanes[i], type === 'truck' ? s + TRUCK_LEN / 2 : s, clear);
     });
 
     const v = this._cruise(s);
@@ -4160,6 +4832,12 @@ class CarpetRush {
       const touching = Math.abs(z) < half + 0.5 && Math.abs(this.x - o.lane * LANE_W) < 1.55;
 
       if (touching && this._hits(o)) {
+        if (turbo && ANIMALS.includes(o.kind)) {
+          // Never smashed: animals dart out of the way
+          this._popup(t('Shoo!'), 'pop-blue');
+          this.world.releaseObstacle(o.type, o.mesh);
+          return false;
+        }
         if (turbo) {
           this.world.burst(o.lane * LANE_W, 1.4, -1, 16, BRAND.goldHex, 9);
           this.world.shake = 0.45;
@@ -4183,6 +4861,7 @@ class CarpetRush {
             this.world.shake = 0.6;
             this.sound.duck();
             this._popup(t('Careful!'), 'pop-red');
+            this._shout(o);
           } else if (this.active.shield > 0) {
             this.active.shield = 0;
             this.safe = 1.3;
@@ -4215,6 +4894,7 @@ class CarpetRush {
             this._mission('close', 1);
             this.sound.closeCall();
             this._popup(`${t(pick(CLOSE_LINES))} +${num(50 * this.mult)}`, 'pop-gold');
+            this._shout(o);
           }
         }
       }
@@ -4230,7 +4910,7 @@ class CarpetRush {
   _hits(o) {
     if (o.type === 'low') return this.y < 1.2;
     if (o.type === 'high') return this.y > 0.68;
-    return this.y < 3.3;
+    return this.y < o.top;
   }
 
   _pickups(dt) {
@@ -4378,6 +5058,20 @@ class CarpetRush {
     el.style.top = `${clamp(pt.y, 130, window.innerHeight - 90)}px`;
     $('floating-layer').replaceChildren(el);
     setTimeout(() => el.remove(), 1100);
+  }
+
+  // A speech bubble from the driver, with a blast of the horn
+  _shout(o) {
+    if (!VEHICLES.includes(o.kind)) return;
+    const pt = this.world.project(o.lane * LANE_W, 3.1, -2.5);
+    const el = $('shout');
+    el.textContent = t(DRIVER_SHOUT);
+    el.style.left = `${clamp(pt.x, 84, window.innerWidth - 84)}px`;
+    el.style.top = `${clamp(pt.y, 150, window.innerHeight - 120)}px`;
+    el.hidden = false;
+    this.sound.horn();
+    clearTimeout(this.shoutTimer);
+    this.shoutTimer = setTimeout(() => (el.hidden = true), 1300);
   }
 
   _nextToast() {

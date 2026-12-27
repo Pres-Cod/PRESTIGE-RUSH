@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { noise } from './art.js';
 import { createDhakaTexture } from './textures.js';
 
-const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
-const mesh = (geo, material, x = 0, y = 0, z = 0) => {
+export const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+export const mesh = (geo, material, x = 0, y = 0, z = 0) => {
   const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z);
   return m;
 };
 
-function paint(w, h, draw) {
+export function paint(w, h, draw) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -19,6 +19,38 @@ function paint(w, h, draw) {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
   return map;
+}
+
+// Merge a group's meshes into one per material, so a detailed model costs only a few draw calls
+export function bake(group) {
+  group.updateMatrixWorld(true);
+  const inverse = group.matrixWorld.clone().invert();
+  const byMaterial = new Map();
+  const done = [];
+  group.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, o.matrixWorld));
+    if (!byMaterial.has(o.material)) byMaterial.set(o.material, []);
+    byMaterial.get(o.material).push(geo);
+    done.push(o);
+  });
+  for (const o of done) o.removeFromParent();
+  for (const [material, geos] of byMaterial) {
+    const merged = new THREE.BufferGeometry();
+    for (const name of material.vertexColors ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv']) {
+      const size = name === 'uv' ? 2 : 3;
+      const all = new Float32Array(geos.reduce((sum, g) => sum + g.attributes[name].array.length, 0));
+      let at = 0;
+      for (const g of geos) {
+        all.set(g.attributes[name].array, at);
+        at += g.attributes[name].array.length;
+      }
+      merged.setAttribute(name, new THREE.BufferAttribute(all, size));
+    }
+    group.add(new THREE.Mesh(merged, material));
+  }
+  return group;
 }
 
 // Lumpy foliage: darker underneath, lighter on top, with optional blossom
@@ -102,7 +134,7 @@ export function makeNature() {
       g.add(tree(seed % 2 ? 'flower' : 'broad', (r(1) - 0.5) * 4, -2.3, 0.85 + r(2) * 0.4));
       g.add(tree(seed % 3 ? 'broad' : 'flower', (r(3) - 0.5) * 6, 2.4, 0.7 + r(4) * 0.4));
     }
-    return g;
+    return bake(g);
   };
 }
 
@@ -169,7 +201,7 @@ export function makeStupa() {
       g.add(mesh(flag, colours[k % 5], dx * q, 8.2 - 7 * q - Math.sin(q * Math.PI) * 0.9, dz * q));
     }
   }
-  return g;
+  return bake(g);
 }
 
 // A couple in Nepali dress, greeting travellers with a namaste
@@ -233,7 +265,7 @@ export function makeCouple() {
   woman.scale.setScalar(0.94);
   const g = new THREE.Group();
   g.add(man, woman);
-  return g;
+  return bake(g);
 }
 
 // Kathmandu's tangled street wires, one 25 m stretch at a time

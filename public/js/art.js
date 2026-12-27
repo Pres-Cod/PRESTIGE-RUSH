@@ -33,14 +33,14 @@ function ridged(x, y) {
   return sum;
 }
 
-function canvas(w, h) {
+export function canvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   return [c, c.getContext('2d', { willReadFrequently: true })];
 }
 
-function texture(c, color = true) {
+export function texture(c, color = true) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   if (color) t.colorSpace = THREE.SRGBColorSpace;
@@ -49,7 +49,7 @@ function texture(c, color = true) {
 }
 
 // Turn a greyscale height canvas into a normal map
-function normalMap(src, strength = 2) {
+export function normalMap(src, strength = 2) {
   const { width: w, height: h } = src;
   const px = src.getContext('2d').getImageData(0, 0, w, h).data;
   const [c, ctx] = canvas(w, h);
@@ -72,7 +72,7 @@ function normalMap(src, strength = 2) {
 }
 
 // Speckle plus soft blotches so no surface is a flat colour
-function weather(ctx, w, h, grain, stain) {
+export function weather(ctx, w, h, grain, stain) {
   const img = ctx.getImageData(0, 0, w, h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -86,13 +86,13 @@ function weather(ctx, w, h, grain, stain) {
   ctx.putImageData(img, 0, 0);
 }
 
-const shade = (hex, f) => {
+export const shade = (hex, f) => {
   const c = new THREE.Color(hex).multiplyScalar(f);
   return `#${c.getHexString()}`;
 };
-const grey = (v) => `rgb(${v},${v},${v})`;
+export const grey = (v) => `rgb(${v},${v},${v})`;
 
-function bricks(ctx, hctx, w, h, colour, bw, bh) {
+export function bricks(ctx, hctx, w, h, colour, bw, bh) {
   ctx.fillStyle = shade(colour, 0.5);
   ctx.fillRect(0, 0, w, h);
   hctx.fillStyle = grey(60);
@@ -313,20 +313,44 @@ export function mountainRange(width, depth, height, seed, snowLine) {
   );
 }
 
-// Dumpling with hand-folded pleats twisting up to a pinched top
+// Steamed momo: a plump, soft parcel whose pleats spiral into a small twisted knot
 export function momoGeometry() {
-  const geo = new THREE.SphereGeometry(0.36, 40, 20);
+  const around = 54;
+  const geo = new THREE.SphereGeometry(1, around, 22);
   const p = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const colours = new Float32Array(p.count * 3);
+  const dough = new THREE.Color(0xf6ead2);
+  const fold = new THREE.Color(0xb98f5c);
+  const filling = new THREE.Color(0xd9b58a);
+  const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i);
-    const y = p.getY(i) / 0.36;
-    const z = p.getZ(i);
-    const up = Math.max(0, y);
-    const fold = 1 + Math.sin(Math.atan2(z, x) * 13 + up * 4) * 0.1 * up * (1.4 - up);
-    const pinch = 1 - 0.25 * up * up;
-    p.setXYZ(i, x * fold * pinch * 1.1, (y < 0 ? y * 0.62 : y * 0.8 + up ** 6 * 0.25) * 0.36, z * fold * pinch * 1.1);
+    const angle = uv.getX(i) * Math.PI * 2;
+    const v = 1 - uv.getY(i); // 0 at the knot, 1 underneath
+    const polar = v * Math.PI;
+    const up = Math.max(0, 1 - v * 1.75);
+    const crease = Math.pow(0.5 + 0.5 * Math.cos(angle * 18 + up * 5.5), 1.6);
+    const depth = 0.15 * Math.min(1, up * 2.2) * Math.min(1, v * 7);
+    let r = Math.pow(Math.sin(polar), 0.72) * (1 - crease * depth);
+    let y = Math.cos(polar) * (v < 0.5 ? 0.62 : 0.4);
+    if (v < 0.12) {
+      // The pinched knot rises a little from a shallow dimple
+      r = Math.min(r, 0.13 + v * 1.7);
+      y = 0.6 + (0.12 - v) * 0.7;
+    }
+    p.setXYZ(i, -Math.cos(angle) * r * 0.42, y * 0.42, Math.sin(angle) * r * 0.42);
+    c.copy(dough).lerp(filling, Math.max(0, 0.4 - Math.abs(v - 0.55)) * 0.75).lerp(fold, crease * depth * 4.2);
+    c.toArray(colours, i * 3);
   }
+  geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   geo.computeVertexNormals();
+  // Close the seam where the sphere's first and last columns meet
+  const n = geo.attributes.normal;
+  for (let i = 0; i < p.count; i += around + 1) {
+    const mean = new THREE.Vector3().fromBufferAttribute(n, i).add(new THREE.Vector3().fromBufferAttribute(n, i + around)).normalize();
+    n.setXYZ(i, mean.x, mean.y, mean.z);
+    n.setXYZ(i + around, mean.x, mean.y, mean.z);
+  }
   return geo;
 }
 

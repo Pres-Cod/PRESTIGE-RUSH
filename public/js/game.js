@@ -17,6 +17,7 @@ import {
 import { DESIGN_STEPS, designName, paintCarpet, plainDesign } from './design.js';
 import { RIVALS, makeRivals, stepRival } from './rivals.js';
 import { getLang, num, setLang, t, translatePage } from './i18n.js';
+import { ANIMALS, VEHICLES } from './obstacles.js';
 import { BRAND, loadLogo, loadPosters } from './textures.js';
 import { GameWorld, HOVER_Y, LANE_W, TRUCK_LEN, ZONES, ZONE_LENGTH } from './scene.js';
 
@@ -49,6 +50,8 @@ const PRIZE_DISTANCE = 300; // no prize for crashing straight away
 const PLACES = ['1st', '2nd', '3rd'];
 const MODALS = ['modal-shop', 'modal-awards'];
 const CLOSE_LINES = ['Dhanai bachyo!', 'Khatra!', 'Close call!', 'Babal move!'];
+// What a driver shouts out of the window when you cut past: change it here and in i18n.js
+const DRIVER_SHOUT = 'Maa chikni!';
 const CRASH_LINES = ['Ek choti feri!', 'So close, dai!', 'Chiya break, then rematch.', 'One more run?'];
 
 const $ = (id) => document.getElementById(id);
@@ -292,7 +295,7 @@ class CarpetRush {
     this._achieve('score', score);
     // The end screen sums the run up, so clear anything still floating over it
     this.toasts = [];
-    $('toast').hidden = $('hint').hidden = true;
+    $('toast').hidden = $('hint').hidden = $('shout').hidden = true;
     saveProgress(p);
 
     this.summary = { score, isBest, place, prize, line: isBest ? 'New personal best. Dami!' : pick(CRASH_LINES) };
@@ -345,9 +348,17 @@ class CarpetRush {
 
   // ---------- Course ----------
 
-  _place(type, lane, s) {
+  // open: lanes in this row an animal may walk across to reach its own
+  _place(type, lane, s, open = []) {
     const mesh = this.world.takeObstacle(type);
-    if (mesh) this.obstacles.push({ type, lane, s, len: type === 'truck' ? TRUCK_LEN : 0.9, mesh, passed: false });
+    if (!mesh) return;
+    const { kind, len, top } = mesh.userData;
+    let from = 0;
+    if (ANIMALS.includes(kind)) {
+      from = lane ? lane * 3.6 : (pick(open.filter((l) => l !== 0)) ?? 0) * LANE_W;
+      mesh.rotation.y = 0;
+    }
+    this.obstacles.push({ type, kind, lane, s, len, top, from, mesh, passed: false });
   }
 
   _spawnRow() {
@@ -377,8 +388,9 @@ class CarpetRush {
 
     const hasTruck = row.includes('truck');
     // Trucks extend away from s; everything else sits on the line
+    const clear = lanes.filter((_, i) => row[i] === 'free');
     row.forEach((type, i) => {
-      if (type !== 'free') this._place(type, lanes[i], type === 'truck' ? s + TRUCK_LEN / 2 : s);
+      if (type !== 'free') this._place(type, lanes[i], type === 'truck' ? s + TRUCK_LEN / 2 : s, clear);
     });
 
     const v = this._cruise(s);
@@ -579,6 +591,12 @@ class CarpetRush {
       const touching = Math.abs(z) < half + 0.5 && Math.abs(this.x - o.lane * LANE_W) < 1.55;
 
       if (touching && this._hits(o)) {
+        if (turbo && ANIMALS.includes(o.kind)) {
+          // Never smashed: animals dart out of the way
+          this._popup(t('Shoo!'), 'pop-blue');
+          this.world.releaseObstacle(o.type, o.mesh);
+          return false;
+        }
         if (turbo) {
           this.world.burst(o.lane * LANE_W, 1.4, -1, 16, BRAND.goldHex, 9);
           this.world.shake = 0.45;
@@ -602,6 +620,7 @@ class CarpetRush {
             this.world.shake = 0.6;
             this.sound.duck();
             this._popup(t('Careful!'), 'pop-red');
+            this._shout(o);
           } else if (this.active.shield > 0) {
             this.active.shield = 0;
             this.safe = 1.3;
@@ -634,6 +653,7 @@ class CarpetRush {
             this._mission('close', 1);
             this.sound.closeCall();
             this._popup(`${t(pick(CLOSE_LINES))} +${num(50 * this.mult)}`, 'pop-gold');
+            this._shout(o);
           }
         }
       }
@@ -649,7 +669,7 @@ class CarpetRush {
   _hits(o) {
     if (o.type === 'low') return this.y < 1.2;
     if (o.type === 'high') return this.y > 0.68;
-    return this.y < 3.3;
+    return this.y < o.top;
   }
 
   _pickups(dt) {
@@ -797,6 +817,20 @@ class CarpetRush {
     el.style.top = `${clamp(pt.y, 130, window.innerHeight - 90)}px`;
     $('floating-layer').replaceChildren(el);
     setTimeout(() => el.remove(), 1100);
+  }
+
+  // A speech bubble from the driver, with a blast of the horn
+  _shout(o) {
+    if (!VEHICLES.includes(o.kind)) return;
+    const pt = this.world.project(o.lane * LANE_W, 3.1, -2.5);
+    const el = $('shout');
+    el.textContent = t(DRIVER_SHOUT);
+    el.style.left = `${clamp(pt.x, 84, window.innerWidth - 84)}px`;
+    el.style.top = `${clamp(pt.y, 150, window.innerHeight - 120)}px`;
+    el.hidden = false;
+    this.sound.horn();
+    clearTimeout(this.shoutTimer);
+    this.shoutTimer = setTimeout(() => (el.hidden = true), 1300);
   }
 
   _nextToast() {
