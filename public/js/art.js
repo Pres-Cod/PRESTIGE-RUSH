@@ -204,7 +204,7 @@ export function cobbleMaterial() {
   const s = 512;
   const [c, ctx] = canvas(s, s);
   const [hc, hctx] = canvas(s, s);
-  ctx.fillStyle = '#4a4038';
+  ctx.fillStyle = '#5d544c';
   ctx.fillRect(0, 0, s, s);
   hctx.fillStyle = '#000';
   hctx.fillRect(0, 0, s, s);
@@ -213,7 +213,7 @@ export function cobbleMaterial() {
       const v = hash((i + 8) % 8, r);
       const x = i * 64 + (r % 2) * 32 + 4;
       const y = r * 64 + 4;
-      ctx.fillStyle = `hsl(${22 + v * 14}, ${10 + v * 12}%, ${40 + v * 15}%)`;
+      ctx.fillStyle = `hsl(${26 + v * 8}, ${8 + v * 5}%, ${45 + v * 7}%)`;
       ctx.beginPath();
       ctx.roundRect(x, y, 57, 57, 11);
       ctx.fill();

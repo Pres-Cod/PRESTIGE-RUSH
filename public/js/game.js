@@ -23,6 +23,10 @@ import { GameWorld, HOVER_Y, LANE_W, TRUCK_LEN, ZONES, ZONE_LENGTH } from './sce
 
 const STEP = 1 / 120;
 const VIEW_AHEAD = 125;
+// Metres per second: where a run starts, how much it gains, and how gradually (in metres)
+const SPEED_START = 13.5;
+const SPEED_GAIN = 12.5;
+const SPEED_BUILD = 1800;
 const JUMP_TIME = 0.72;
 const JUMP_HEIGHT = 2.3;
 const GRAVITY = (8 * JUMP_HEIGHT) / JUMP_TIME ** 2;
@@ -203,7 +207,7 @@ class CarpetRush {
     this.power = null;
     this.active = { turbo: 0, magnet: 0, shield: 0, double: 0 };
     Object.assign(this, {
-      dist: 0, score: 0, runMomos: 0, zone: 0, speed: 17, moved: 0,
+      dist: 0, score: 0, runMomos: 0, zone: 0, speed: SPEED_START, moved: 0,
       lane: 0, prevLane: 0, laneAge: 9, x: 0, y: HOVER_Y, vy: 0, lean: 0,
       grounded: true, duckLeft: 0, jumpBuffer: 0, safe: 0, stumble: 0,
       combo: 0, comboIdle: 0, coinStep: 0, countdown: 0,
@@ -394,7 +398,7 @@ class CarpetRush {
     });
 
     const v = this._cruise(s);
-    const rest = this.tutorial && this.rows <= 3 ? 2 : 1.12 - hard * 0.3;
+    const rest = this.tutorial && this.rows <= 3 ? 2 : 1.25 - hard * 0.25;
     const gap = v * rest;
 
     // Momos mark a line through the row
@@ -489,7 +493,7 @@ class CarpetRush {
   }
 
   _cruise(d) {
-    return 17 + 19 * (1 - Math.exp(-d / 1300));
+    return SPEED_START + SPEED_GAIN * (1 - Math.exp(-d / SPEED_BUILD));
   }
 
   // ---------- Simulation ----------
@@ -501,7 +505,7 @@ class CarpetRush {
   _step(dt) {
     const turbo = this.active.turbo > 0;
     // A combo makes the carpet slightly faster, which is how you pull past a rival
-    const target = this._cruise(this.dist) * (turbo ? 1.55 : 1) * (1 + (this.mult - 1) * 0.012);
+    const target = this._cruise(this.dist) * (turbo ? 1.45 : 1) * (1 + (this.mult - 1) * 0.012);
     this.speed += (target - this.speed) * Math.min(1, dt * 3);
     const move = this.speed * dt;
     this.dist += move;
@@ -1007,7 +1011,7 @@ class CarpetRush {
       const steps = Math.max(1, Math.ceil(dt / STEP));
       for (let i = 0; i < steps && this.state === 'playing'; i++) this._step(dt / steps);
       if (this.tutorial) this._coach();
-      this.sound.music((this.speed - 17) / 19);
+      this.sound.music((this.speed - SPEED_START) / SPEED_GAIN);
     } else if (this.state === 'menu') {
       this.moved = 7 * dt;
     } else if (this.state === 'crashing') {

@@ -11,7 +11,7 @@ import {
   createPrestigeBannerTexture,
   createRunnerTexture,
 } from './textures.js';
-import { paintCarpet } from './design.js';
+import { paintCarpet, plainDesign } from './design.js';
 import {
   brickMaterial,
   carpetMaterial,
@@ -439,18 +439,18 @@ export class GameWorld {
     place(arch, -63, 150);
 
     // Prayer flags strung across the street
-    const colours = [0x2a69b8, 0xf8f5ef, 0xd13b40, 0x2e8b57, 0xf2c138];
+    const colours = [0x6f8fb5, 0xe9e4da, 0xb9777a, 0x7fa38c, 0xd3bd84];
     const flagMats = colours.map((c) => windy(new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }), 'hang', 0.22));
-    const flagGeo = new THREE.PlaneGeometry(0.62, 0.72, 3, 5);
+    const flagGeo = new THREE.PlaneGeometry(0.46, 0.54, 3, 5);
     for (let i = 0; i < 5; i++) {
       const g = new THREE.Group();
       const pts = [];
       for (let k = 0; k <= 16; k++) {
         const x = -8 + k;
-        const y = 7 + (x * x) / 40;
+        const y = 8.4 + (x * x) / 40;
         pts.push(new THREE.Vector3(x, y, 0));
         const f = new THREE.Mesh(flagGeo, flagMats[k % 5]);
-        f.position.set(x, y - 0.38, 0);
+        f.position.set(x, y - 0.29, 0);
         g.add(f);
       }
       g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x4a3b36 })));
@@ -570,7 +570,8 @@ export class GameWorld {
     list.forEach(({ name, skin }, i) => {
       const r = this.rivals[i];
       r.top.map.dispose();
-      r.top.map = createHeroCarpetTexture(skin, this.logo);
+      // Rivals fly solid colours; only your carpet is ivory at the start
+      r.top.map = this._weave(plainDesign(skin));
       r.side.color.set(skin.accent);
       r.kurta.color.set(skin.accent);
       r.tag.material.map?.dispose();
@@ -721,13 +722,18 @@ export class GameWorld {
       this.carpetTop.map = createHeroCarpetTexture(this.skin, this.logo);
       return;
     }
+    this.carpetTop.map = this._weave(this.design);
+  }
+
+  _weave(design) {
     const canvas = document.createElement('canvas');
     canvas.width = 700;
     canvas.height = 512;
-    paintCarpet(canvas.getContext('2d'), 700, 512, this.design, this.logo);
-    this.carpetTop.map = new THREE.CanvasTexture(canvas);
-    this.carpetTop.map.colorSpace = THREE.SRGBColorSpace;
-    this.carpetTop.map.anisotropy = 4;
+    paintCarpet(canvas.getContext('2d'), 700, 512, design, this.logo);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    return map;
   }
 
   _buildParticles() {
@@ -773,7 +779,6 @@ export class GameWorld {
       mat.map.dispose();
       mat.map = tex;
     };
-    swap(this.runnerMat, createRunnerTexture(img));
     swap(this.bannerMat, createPrestigeBannerTexture(img));
     this.flagMat.map = this.flagMatLeft.map = this.bannerMat.map;
     swap(this.blimpMat, createBillboardTexture(img));
@@ -1034,7 +1039,7 @@ export class GameWorld {
 
     // Camera follows loosely, widening with speed
     const c = this.camera;
-    const fov = this.baseFov + (s.turbo ? 13 : Math.max(0, s.speed - 15) * 0.35);
+    const fov = this.baseFov + (s.turbo ? 13 : Math.max(0, s.speed - 14) * 0.3);
     c.fov += (fov - c.fov) * Math.min(1, dt * 4);
     c.updateProjectionMatrix();
     this.shake = Math.max(0, this.shake - dt * 1.6);

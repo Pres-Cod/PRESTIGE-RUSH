@@ -359,27 +359,14 @@ function finish(c, repeat = false) {
 }
 
 // Three-lane carpet runner. The top of the canvas points away from the player.
-export function createRunnerTexture(prestigeImg = null) {
+export function createRunnerTexture() {
   const w = 1024;
   const h = 2048;
   const c = makeCanvas(w, h);
   const ctx = c.getContext('2d');
-  ctx.fillStyle = BRAND.navy;
+  // One calm colour that nothing else on the road uses, so obstacles, momos and carpets stand out
+  ctx.fillStyle = '#4a6285';
   ctx.fillRect(0, 0, w, h);
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.07)';
-  ctx.lineWidth = 3;
-  for (let y = 0; y < h; y += 128) {
-    for (let x = 0; x < w; x += 128) {
-      ctx.beginPath();
-      ctx.moveTo(x, y + 64);
-      ctx.lineTo(x + 64, y);
-      ctx.lineTo(x + 128, y + 64);
-      ctx.lineTo(x + 64, y + 128);
-      ctx.closePath();
-      ctx.stroke();
-    }
-  }
 
   // Woven borders with the triangle motif from the logo
   for (const side of [0, 1]) {
@@ -406,53 +393,23 @@ export function createRunnerTexture(prestigeImg = null) {
     ctx.restore();
   }
 
-  // Each lane is its own woven panel: crimson, navy, crimson, with rosettes
-  const petal = (x, y, r, count, colour) => {
-    ctx.fillStyle = colour;
-    for (let k = 0; k < count; k++) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate((k / count) * Math.PI * 2);
-      ctx.beginPath();
-      ctx.ellipse(0, -r * 0.62, r * 0.2, r * 0.4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  };
-  for (const [x0, x1, field] of [[82, 364, '#6e1f28'], [372, 652, '#1b2947'], [660, 942, '#6e1f28']]) {
-    const mid = (x0 + x1) / 2;
-    ctx.fillStyle = field;
-    ctx.fillRect(x0, 0, x1 - x0, h);
-    for (let y = 128; y < h; y += 256) {
-      ctx.strokeStyle = 'rgba(214,176,106,0.6)';
-      ctx.lineWidth = 5;
+  // Quiet tone-on-tone weave: enough to feel the speed, too faint to look like an object
+  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+  ctx.lineWidth = 6;
+  for (const mid of [223, 512, 801]) {
+    for (let y = 256; y < h; y += 512) {
       ctx.beginPath();
       ctx.moveTo(mid, y - 118);
-      ctx.lineTo(mid + 104, y);
+      ctx.lineTo(mid + 90, y);
       ctx.lineTo(mid, y + 118);
-      ctx.lineTo(mid - 104, y);
+      ctx.lineTo(mid - 90, y);
       ctx.closePath();
       ctx.stroke();
-      petal(mid, y, 74, 8, '#c9a262');
-      petal(mid, y, 46, 8, '#e9dcc0');
-      ctx.fillStyle = '#a8383c';
-      ctx.beginPath();
-      ctx.arc(mid, y, 12, 0, Math.PI * 2);
-      ctx.fill();
-      for (const x of [x0 + 26, x1 - 26]) petal(x, y + 128, 26, 6, 'rgba(214,176,106,0.75)');
     }
   }
-  ctx.fillStyle = '#d6b06a';
-  for (const x of [364, 652]) ctx.fillRect(x, 0, 8, h);
-
-  if (prestigeImg) {
-    ctx.fillStyle = 'rgba(248,245,239,0.94)';
-    ctx.beginPath();
-    ctx.roundRect(392, 880, 240, 190, 24);
-    ctx.fill();
-    // Stretched vertically because the runner is seen at a shallow angle
-    ctx.drawImage(prestigeImg, 407, 900, 210, 150);
-  }
+  // Clear lane lines
+  ctx.fillStyle = BRAND.ivory;
+  for (const x of [363, 651]) ctx.fillRect(x, 0, 10, h);
   addFabricGrain(ctx, w, h, 0.035, 6);
   return finish(c, true);
 }
