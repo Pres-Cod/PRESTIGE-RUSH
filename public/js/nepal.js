@@ -2,6 +2,7 @@
 import { hasPhoto, photoMap } from './photos.js';
 import { garment, taper, lump, personHead } from './people.js';
 import * as THREE from 'three';
+import { LIGHT, SHARPNESS, forDevice } from './device.js';
 import { noise } from './art.js';
 import { createDhakaTexture } from './textures.js';
 
@@ -17,9 +18,9 @@ export function paint(w, h, draw) {
   c.width = w;
   c.height = h;
   draw(c.getContext('2d'));
-  const map = new THREE.CanvasTexture(c);
+  const map = new THREE.CanvasTexture(forDevice(c));
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
+  map.anisotropy = SHARPNESS;
   return map;
 }
 
@@ -44,29 +45,54 @@ export function windy(material, kind, amount) {
 }
 
 // Merge a group's meshes into one per material, so a detailed model costs only a few draw calls
+// Phones go further: plain colours are painted onto the shape itself, so all of them share one material.
+const painted = new Map();
+function paintedMaterial(m) {
+  if (!LIGHT || m.userData.live || m.map || m.transparent || m.vertexColors || m.emissive?.getHex()) return null;
+  const cloth = m.customProgramCacheKey().startsWith('breeze') ? m.customProgramCacheKey() : '';
+  const key = `${cloth}${m.isMeshBasicMaterial ? 'flat' : ''}${m.side}`;
+  if (!painted.has(key)) {
+    const Kind = m.isMeshBasicMaterial ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
+    const shared = new Kind({ vertexColors: true, side: m.side });
+    if (cloth) {
+      shared.onBeforeCompile = m.onBeforeCompile;
+      shared.customProgramCacheKey = m.customProgramCacheKey;
+    }
+    painted.set(key, shared);
+  }
+  return painted.get(key);
+}
+
 export function bake(group) {
   group.updateMatrixWorld(true);
   const inverse = group.matrixWorld.clone().invert();
   const byMaterial = new Map();
   const done = [];
   group.traverse((o) => {
-    if (!o.isMesh || Array.isArray(o.material)) return;
-    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, o.matrixWorld));
-    if (!byMaterial.has(o.material)) byMaterial.set(o.material, []);
-    byMaterial.get(o.material).push(geo);
+    if (!o.isMesh || (Array.isArray(o.material) && !LIGHT)) return;
+    const whole = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    whole.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, o.matrixWorld));
+    const sides = Array.isArray(o.material) ? whole.groups.map((g) => [o.material[g.materialIndex], g.start, g.start + g.count]) : [[o.material, 0, whole.attributes.position.count]];
+    for (const [material, from, to] of sides) {
+      const shared = paintedMaterial(material);
+      const kept = shared || material;
+      if (!byMaterial.has(kept)) byMaterial.set(kept, []);
+      byMaterial.get(kept).push({ geo: whole, from, to, colour: shared && material.color });
+    }
     done.push(o);
   });
   for (const o of done) o.removeFromParent();
-  for (const [material, geos] of byMaterial) {
+  for (const [material, pieces] of byMaterial) {
     const merged = new THREE.BufferGeometry();
+    const total = pieces.reduce((sum, p) => sum + p.to - p.from, 0);
     for (const name of material.vertexColors ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv']) {
       const size = name === 'uv' ? 2 : 3;
-      const all = new Float32Array(geos.reduce((sum, g) => sum + g.attributes[name].array.length, 0));
+      const all = new Float32Array(total * size);
       let at = 0;
-      for (const g of geos) {
-        all.set(g.attributes[name].array, at);
-        at += g.attributes[name].array.length;
+      for (const { geo, from, to, colour } of pieces) {
+        if (name === 'color' && colour) for (let i = 0; i < to - from; i++) colour.toArray(all, at + i * 3);
+        else all.set(geo.attributes[name].array.subarray(from * size, to * size), at);
+        at += (to - from) * size;
       }
       merged.setAttribute(name, new THREE.BufferAttribute(all, size));
     }
@@ -175,14 +201,14 @@ function crownGeometry(dark, light, blossom) {
   const a = new THREE.Color(dark);
   const b = new THREE.Color(light);
   const cards = [];
-  for (let i = 0; i < 85; i++) {
+  for (let i = 0; i < (LIGHT ? 48 : 85); i++) {
     const out = anyWay();
     const depth = 0.5 + Math.random() * 0.5;
     const c = out.clone().multiplyScalar(depth);
     c.y *= 0.8;
     const right = anyWay().cross(out).normalize();
     const up = right.clone().cross(anyWay()).normalize();
-    const size = 0.3 + Math.random() * 0.16;
+    const size = (LIGHT ? 0.39 : 0.3) + Math.random() * 0.16;
     // Inner and lower leaves sit in shade
     const lit = Math.max(0, Math.min(1, (depth - 0.5) * 1.1 + out.y * 0.35 + 0.15 + (Math.random() - 0.5) * 0.3));
     const col = a.clone().lerp(b, lit);
@@ -252,7 +278,7 @@ export function makeNature() {
   };
 
   // A stretch of open ground in place of one building
-  return (seed, pines) => {
+  const plant = (seed, pines) => {
     const g = new THREE.Group();
     const r = (k) => noise(seed * 7.3 + k * 3.7 + 5, k * 1.9 + 3);
     if (pines) {
@@ -270,6 +296,10 @@ export function makeNature() {
     }
     return bake(g);
   };
+  if (!LIGHT) return plant;
+  // A few groves shared all along the street, each turned and sized differently
+  const grown = {};
+  return (seed, pines) => (grown[`${pines}${seed % 4}`] ??= plant(seed % 4, pines)).clone();
 }
 
 // Whitewashed dome, painted eyes and a gilded thirteen-step spire

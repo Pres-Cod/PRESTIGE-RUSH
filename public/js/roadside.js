@@ -1,5 +1,6 @@
 // Things and people along the pavement: parked motorbikes, stalls, prayer wheels and walkers.
 import * as THREE from 'three';
+import { LIGHT } from './device.js';
 import { bake, mat, mesh, paint } from './nepal.js';
 import { scanned } from './scans.js';
 import { garment, taper, lump, personHand, personHead } from './people.js';
@@ -115,7 +116,7 @@ export function makeRoadside() {
   const builders = () => gather(...[[0, 0, 0, 0], [0, 0, 0.52, 0.1], [0.02, 0.17, 0.05, 0.15], [0, 0.17, 0.5, -0.1], [0, 0.34, 0.28, 0.2]].map(([x, y, z, a]) => scanned('cement', x, y, z, Math.PI / 2 + a, 1)), scanned('crate', 0.1, 0, -0.95, 0.2), scanned('crate', 0.1, 0.45, -0.9, -0.1, 0.9), scanned('barrel', -0.05, 0, 1.25, 1));
 
   const stock = [yard(), yard(), potter(), potter(), potter(), seats(), seats(), seats(), builders(), builders(), bikes(), bikes(), bikes(), stall(0xc03a34), stall(0x2e6f9c), stall(0xd9a02e), stall(0x3d7a4a), wheelsWall(), wheelsWall(), wheelsWall(), teaStall(), teaStall(), teaStall(), sacks(), sacks(), sacks(), motorbike(0xa3242a), motorbike(0x274f8f)];
-  return stock.map((g, i) => (i > 25 ? bake(g) : g));
+  return stock.map((g, i) => (i > 25 || LIGHT ? bake(g) : g));
 }
 
 // Someone out walking: legs and arms swing, clothes differ from person to person

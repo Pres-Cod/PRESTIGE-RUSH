@@ -1,6 +1,7 @@
 // Realistic surfaces and natural shapes, generated in code: textures with matching
 // normal maps, eroded mountains, pleated momos and a cloudy sky.
 import * as THREE from 'three';
+import { LIGHT, SHARPNESS, forDevice } from './device.js';
 import { ageWall, coverWithPhoto, hasPhoto, photoMap, photoMaterial, skyPhoto } from './photos.js';
 
 const hash = (x, y) => {
@@ -36,21 +37,26 @@ function ridged(x, y) {
 
 export function canvas(w, h) {
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d', { willReadFrequently: true })];
+  // House fronts are painted at a third of the size on phones, which loads far sooner
+  const by = LIGHT && Math.max(w, h) > 1000 ? 1 / 3 : 1;
+  c.width = Math.round(w * by);
+  c.height = Math.round(h * by);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (by < 1) ctx.scale(by, by);
+  return [c, ctx];
 }
 
 export function texture(c, color = true) {
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(forDevice(c));
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   if (color) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = SHARPNESS;
   return t;
 }
 
 // Turn a greyscale height canvas into a normal map
 export function normalMap(src, strength = 2) {
+  if (LIGHT) return null;
   const { width: w, height: h } = src;
   const px = src.getContext('2d').getImageData(0, 0, w, h).data;
   const [c, ctx] = canvas(w, h);
@@ -75,9 +81,12 @@ export function normalMap(src, strength = 2) {
 // Speckle plus soft blotches so no surface is a flat colour
 export function weather(ctx, w, h, grain, stain) {
   const img = ctx.getImageData(0, 0, w, h);
+  const block = LIGHT ? 4 : 1; // stains are soft, so phones work them out in small blocks
+  const row = new Float32Array(w);
   for (let y = 0; y < h; y++) {
+    if (y % block === 0) for (let x = 0; x < w; x++) row[x] = x % block ? row[x - 1] : (noise(x / 45, y / 60) - 0.5) * stain;
     for (let x = 0; x < w; x++) {
-      const f = 1 + (Math.random() - 0.5) * grain + (noise(x / 45, y / 60) - 0.5) * stain;
+      const f = 1 + (Math.random() - 0.5) * grain + row[x];
       const i = (y * w + x) * 4;
       img.data[i] *= f;
       img.data[i + 1] *= f;
@@ -209,7 +218,7 @@ export function brickMaterial(colour) {
   weather(ctx, 256, 256, 0.16, 0.4);
   const m = new THREE.MeshStandardMaterial({ map: texture(c), normalMap: normalMap(hc, 3), roughness: 0.92 });
   m.map.repeat.set(2, 3);
-  m.normalMap.repeat.set(2, 3);
+  m.normalMap?.repeat.set(2, 3);
   return m;
 }
 
@@ -247,6 +256,7 @@ export function cobbleMaterial() {
 
 // Woven pile, shared by every carpet surface
 export function pileNormal(rx, ry) {
+  if (LIGHT) return null;
   const [c, ctx] = canvas(128, 128);
   for (let y = 0; y < 128; y += 8) {
     for (let x = 0; x < 128; x += 8) {
@@ -263,6 +273,7 @@ export function pileNormal(rx, ry) {
 }
 
 export function carpetMaterial(map, rx = 10, ry = 8) {
+  if (LIGHT) return new THREE.MeshLambertMaterial({ map });
   return new THREE.MeshPhysicalMaterial({
     map,
     normalMap: pileNormal(rx, ry),
@@ -296,7 +307,7 @@ export function woodMaterial(colour) {
 
 // Eroded Himalayan ridge with snow settling on the higher, flatter faces
 export function mountainRange(width, depth, height, seed, snowLine) {
-  const geo = new THREE.PlaneGeometry(width, depth, 220, 46);
+  const geo = new THREE.PlaneGeometry(width, depth, LIGHT ? 110 : 220, LIGHT ? 24 : 46);
   geo.rotateX(-Math.PI / 2);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -334,8 +345,8 @@ export function mountainRange(width, depth, height, seed, snowLine) {
 
 // Steamed momo: a plump, soft parcel whose pleats spiral into a small twisted knot
 export function momoGeometry() {
-  const around = 54;
-  const geo = new THREE.SphereGeometry(1, around, 22);
+  const around = LIGHT ? 36 : 54;
+  const geo = new THREE.SphereGeometry(1, around, LIGHT ? 12 : 22);
   const p = geo.attributes.position;
   const uv = geo.attributes.uv;
   const colours = new Float32Array(p.count * 3);

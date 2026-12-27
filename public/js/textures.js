@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SHARPNESS, forDevice } from './device.js';
 import { coverWithPhoto, hasPhoto } from './photos.js';
 
 // Exact brand palette extracted from uploaded Prestige Flooring logo
@@ -352,10 +353,10 @@ function drawLogo(ctx, img, x, y, w) {
 }
 
 function finish(c, repeat = false) {
-  const tex = new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(forDevice(c, repeat ? 1024 : 512));
   if (repeat) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = SHARPNESS;
   return tex;
 }
 

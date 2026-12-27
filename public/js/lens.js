@@ -112,10 +112,10 @@ const FILM_FRAGMENT = `
   }`;
 
 export class Lens {
-  constructor(renderer) {
+  constructor(renderer, wanted = true) {
     this.renderer = renderer;
     // Older phones cannot draw to high-range targets: they keep the plain picture
-    this.on = renderer.capabilities.isWebGL2 && Boolean(renderer.extensions.get('EXT_color_buffer_float') || renderer.extensions.get('EXT_color_buffer_half_float'));
+    this.on = wanted && renderer.capabilities.isWebGL2 && Boolean(renderer.extensions.get('EXT_color_buffer_float') || renderer.extensions.get('EXT_color_buffer_half_float'));
     this.shading = true;
     if (!this.on) return;
     const target = (extra = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...extra });

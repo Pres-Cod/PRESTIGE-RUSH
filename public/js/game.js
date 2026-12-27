@@ -1,4 +1,5 @@
 import { loadPhotos } from './photos.js';
+import { LIGHT } from './device.js';
 import { SoundFX } from './audio.js';
 import {
   ACHIEVEMENTS,
@@ -1121,7 +1122,11 @@ class CarpetRush {
       this.overFor += dt;
     }
 
-    if (this.state === 'playing') this._syncHud();
+    // Ten score updates a second read just as well, and leave phones more time to draw
+    if (this.state === 'playing' && (!LIGHT || now - (this.hudAt || 0) > 100)) {
+      this.hudAt = now;
+      this._syncHud();
+    }
     this.world.update(this.state === 'paused' ? 0 : dt, {
       moved: this.moved,
       dist: this.dist,

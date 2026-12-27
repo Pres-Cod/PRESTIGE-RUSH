@@ -1,6 +1,7 @@
 // Photographed surfaces and skies from Poly Haven (polyhaven.com, CC0: free for any use).
 // Every user of these has a drawn fallback, so a missing picture never stops the game.
 import * as THREE from 'three';
+import { LIGHT, SHARPNESS, forDevice } from './device.js';
 
 const PHOTO_FILES = {
   cobble: './assets/photos/cobble-d.jpg', cobbleN: './assets/photos/cobble-n.jpg',
@@ -68,10 +69,11 @@ export function coverWithPhoto(ctx, name, colour, tile, w, h, contrast = 1) {
 }
 
 export function photoMap(name, colour = '', rx = 1, ry = 1, isColour = true, contrast = 1) {
-  const map = isColour ? new THREE.CanvasTexture(tintPhoto(name, colour, contrast)) : new THREE.Texture(photos[name]);
+  if (LIGHT && !isColour) return null; // bumps cost more than they show on a small screen
+  const map = isColour ? new THREE.CanvasTexture(forDevice(tintPhoto(name, colour, contrast), 384)) : new THREE.Texture(photos[name]);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   if (isColour) map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
+  map.anisotropy = SHARPNESS;
   map.repeat.set(rx, ry);
   map.needsUpdate = true;
   return map;
@@ -88,7 +90,7 @@ export function photoMaterial(name, colour, rx, ry, roughness, bump = 1) {
 }
 
 export function skyPhoto(name) {
-  const map = new THREE.Texture(photos[name]);
+  const map = new THREE.Texture(forDevice(photos[name], 1024));
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.minFilter = THREE.LinearFilter;

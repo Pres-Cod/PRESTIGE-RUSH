@@ -12,6 +12,7 @@ import {
   createRunnerTexture,
 } from './textures.js';
 import { hasPhoto, photoMaterial } from './photos.js';
+import { LIGHT } from './device.js';
 import { Lens } from './lens.js';
 import { garment, taper, lump, personHead } from './people.js';
 import { paintCarpet, plainDesign } from './design.js';
@@ -34,7 +35,7 @@ import { bake, breeze, gateTexture, grassMaterial, makeCouple, makeNature, makeS
 export const LANE_W = 2.6;
 export const HOVER_Y = 0.9;
 export const TRUCK_LEN = 7;
-const VIEW = 135;
+const VIEW = LIGHT ? 112 : 135;
 const RUNNER_TILE = 17;
 const MAX_MOMOS = 160;
 
@@ -44,6 +45,9 @@ THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace(
   // Skipped for the sun's orthographic shadow camera
   'if (projectionMatrix[2][3] != 0.0) mvPosition.y -= 0.0009 * mvPosition.z * mvPosition.z;\n gl_Position = projectionMatrix * mvPosition;'
 );
+
+// Phones light every surface with the simple matte formula instead of the costly physical one
+if (LIGHT) Object.assign(THREE.ShaderLib.physical, { vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader });
 
 // dusk: 0 for the daytime sky photo, 1 for the sunset one; grade: its colour and brightness
 const theme = (top, mid, horizon, sun, stars, dusk, ...grade) => ({
@@ -101,22 +105,22 @@ export class GameWorld {
     this.zoneMix = 0;
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-    this.lens = new Lens(this.renderer);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LIGHT ? 1.5 : 1.75));
+    this.lens = new Lens(this.renderer, !LIGHT);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !LIGHT;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(0xffffff, 55, VIEW);
+    this.scene.fog = new THREE.Fog(0xffffff, LIGHT ? 48 : 55, VIEW);
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.3, 420);
 
-    this.scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x6b5443, 0.55));
+    this.scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x6b5443, LIGHT ? 1.5 : 0.55));
     this.sun = new THREE.DirectionalLight(0xffffff, 3.1);
     this.sun.position.set(14, 24, 2);
     this.sun.target.position.set(0, 0, -16);
-    this.sun.castShadow = true;
+    this.sun.castShadow = !LIGHT;
     const cam = this.sun.shadow.camera;
     cam.left = -34;
     cam.right = 30;
@@ -146,6 +150,7 @@ export class GameWorld {
     for (const m of this.ranges) m.castShadow = m.receiveShadow = false;
     this._refreshReflections();
     this.resize();
+    this._rehearse();
   }
 
   _buildSky() {
@@ -184,6 +189,7 @@ export class GameWorld {
 
   // Reflections and ambient light come from the actual sky
   _refreshReflections() {
+    if (LIGHT) return; // the sky light alone is enough there
     this.pmrem ??= new THREE.PMREMGenerator(this.renderer);
     const probe = new THREE.Scene();
     probe.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), this.skyMat));
@@ -204,7 +210,7 @@ export class GameWorld {
 
     this.streetMat = cobbleMaterial();
     this.streetMat.map.repeat.set(27, 57);
-    this.streetMat.normalMap.repeat.set(27, 57);
+    this.streetMat.normalMap?.repeat.set(27, 57);
     const street = (this.street = new THREE.Mesh(new THREE.PlaneGeometry(80, 170, 1, 60), this.streetMat));
     street.rotation.x = -Math.PI / 2;
     street.position.z = -65;
@@ -237,7 +243,7 @@ export class GameWorld {
       m.position.set(side * 49.2, 0.02, -65);
       return m;
     });
-    this.lakeMat = new THREE.MeshPhysicalMaterial({ color: 0x2f5d73, roughness: 0.08, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0 });
+    this.lakeMat = new THREE[LIGHT ? 'MeshStandardMaterial' : 'MeshPhysicalMaterial']({ color: LIGHT ? 0x5b8193 : 0x2f5d73, roughness: LIGHT ? 0.3 : 0.08, metalness: 0.1, ...(LIGHT ? {} : { clearcoat: 1 }), transparent: true, opacity: 0 });
     this.lake = new THREE.Mesh(new THREE.PlaneGeometry(74, 170, 1, 60), this.lakeMat);
     this.lake.rotation.x = -Math.PI / 2;
     this.lake.position.set(-52, 0.05, -65);
@@ -277,12 +283,13 @@ export class GameWorld {
     // views: optional function choosing what stands here, given the place on the route
     const place = (obj, z, span, views) => {
       Object.assign(obj.userData, { z, span, views });
+      if (LIGHT) obj.userData.far = VIEW;
       this.scene.add(obj);
       this.scenery.push(obj);
     };
 
     const grove = makeNature();
-    const buildings = makeBuildings();
+    const buildings = (this.buildings = makeBuildings());
     const last = {}; // the building most recently put up on each side
     const stupa = makeStupa();
     const shikhara = makeShikhara();
@@ -326,7 +333,11 @@ export class GameWorld {
         }
         // An empty plot: each time it comes round again it gets a new building, or trees
         const shop = i % 7 === 1;
-        if (shop) showroom(g, side);
+        if (shop) {
+          const front = new THREE.Group();
+          showroom(front, side);
+          g.add(LIGHT ? bake(front) : front);
+        }
         g.add(trees, pines);
         g.position.x = side * 10.6;
         let current = null;
@@ -358,7 +369,7 @@ export class GameWorld {
     }
 
     // Stalls, parked motorbikes, prayer wheels and more, reshuffled as they pass
-    const goods = makeRoadside();
+    const goods = (this.goods = makeRoadside());
     for (const [side, spots] of [[-1, [-2, -27, -40, -77, -102, -115, -139]], [1, [-4, -29, -41, -79, -104, -113, -141]]]) {
       for (const z of spots) {
         const g = new THREE.Group();
@@ -372,7 +383,7 @@ export class GameWorld {
           current.rotation.y = (side > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.3;
           g.add(current);
         });
-        g.userData.far = 95;
+        g.userData.far = LIGHT ? 70 : 95;
       }
     }
 
@@ -383,7 +394,7 @@ export class GameWorld {
       const pace = (i % 4 < 2 ? 1 : -1) * (1 + (i % 3) * 0.18);
       g.rotation.y = pace > 0 ? 0 : Math.PI;
       place(g, -i * 15 - 6, 150);
-      Object.assign(g.userData, { pace, far: 70 });
+      Object.assign(g.userData, { pace, far: LIGHT ? 48 : 70 });
       return g;
     });
 
@@ -410,7 +421,7 @@ export class GameWorld {
         m.rotation.z = Math.sin(t * 0.8 + k * 2 + i) * 0.015;
       });
       place(g, -i * 37 - 14, 150);
-      g.userData.far = 65; // too small to see beyond this, so don't draw them
+      g.userData.far = LIGHT ? 48 : 65; // too small to see beyond this, so don't draw them
     }
 
     // Visit Nepal and Gaurav Garchu notice boards
@@ -424,6 +435,7 @@ export class GameWorld {
       for (const x of [-1.2, 1.2]) g.add(box(0.14, 4.5, 0.14, woodMat, x, 2.25, -0.12));
       g.position.x = side * 6.3;
       g.rotation.y = -side * 0.22;
+      if (LIGHT) bake(g);
       place(g, z, 150);
     }
 
@@ -439,6 +451,7 @@ export class GameWorld {
     }
     this.gate.add(box(12.6, 0.35, 1.2, woodMat, 0, 6.3, 0), box(10, 2.26, 0.4, [woodMat, woodMat, woodMat, woodMat, this.gateMat, woodMat], 0, 7.6, 0));
     this.gate.add(box(12.8, 0.3, 1.8, roofMat, 0, 8.85, 0));
+    if (LIGHT) bake(this.gate);
     this.scene.add(this.gate);
 
     // Prestige banners on poles
@@ -461,6 +474,7 @@ export class GameWorld {
     }
     const panel = [navyMat, navyMat, navyMat, navyMat, this.archMat, navyMat];
     arch.add(box(12.4, 2.33, 0.4, panel, 0, 7.4, 0.2));
+    if (LIGHT) bake(arch);
     place(arch, -63, 150);
 
     // Prayer flags strung across the street
@@ -478,6 +492,7 @@ export class GameWorld {
         f.position.set(x, y - 0.29, 0);
         g.add(f);
       }
+      if (LIGHT) bake(g);
       g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x4a3b36 })));
       place(g, -i * 30 - 18, 150);
     }
@@ -513,6 +528,7 @@ export class GameWorld {
     this.rider = new THREE.Group();
     const skinTone = std(0xa06a45, 0.55);
     this.kurta = std(this.skin.accent, 0.85);
+    this.kurta.userData.live = true; // recoloured with each carpet
     const wool = std(0x2a2d35, 0.95);
     const cotton = std(0xd8cdb6, 0.95);
     const hair = std(0x14100e, 0.55);
@@ -664,8 +680,41 @@ export class GameWorld {
     this.pools[type].push(mesh);
   }
 
+  // Phones: a soft patch of shade under each obstacle and rival instead of true shadows
+  _groundShade(s) {
+    if (!this.patches) {
+      const spot = document.createElement('canvas');
+      spot.width = spot.height = 64;
+      const ctx = spot.getContext('2d');
+      const soft = ctx.createRadialGradient(32, 32, 8, 32, 32, 32);
+      soft.addColorStop(0, 'rgba(8,8,14,0.62)');
+      soft.addColorStop(0.6, 'rgba(8,8,14,0.4)');
+      soft.addColorStop(1, 'rgba(8,8,14,0)');
+      ctx.fillStyle = soft;
+      ctx.fillRect(0, 0, 64, 64);
+      const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+      this.patches = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(spot), transparent: true, depthWrite: false }), 40);
+      this.patches.frustumCulled = false;
+      this.scene.add(this.patches);
+    }
+    const d = this.dummy;
+    let n = 0;
+    d.rotation.set(0, 0, 0);
+    for (const o of s.obstacles) {
+      if (n >= 40) break;
+      const long = Math.max(1.5, o.mesh.userData.len || 1.5);
+      d.position.set(o.mesh.position.x + 0.15, 0.05, o.mesh.position.z);
+      d.scale.set(3, 1, long * 1.35);
+      d.updateMatrix();
+      this.patches.setMatrixAt(n++, d.matrix);
+    }
+    d.scale.setScalar(1);
+    this.patches.count = n;
+    this.patches.instanceMatrix.needsUpdate = true;
+  }
+
   _buildMomos() {
-    const dough = new THREE.MeshPhysicalMaterial({
+    const dough = LIGHT ? new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x4a3218, emissiveIntensity: 0.25 }) : new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       vertexColors: true,
       roughness: 0.38,
@@ -850,6 +899,27 @@ export class GameWorld {
     });
   }
 
+  // Draw everything once, out of sight, while the game is still loading. Otherwise each new
+  // building or animal would freeze the game for a moment the first time it came into view.
+  _rehearse() {
+    const wings = new THREE.Group();
+    wings.add(...[...this.buildings.all, ...this.goods].filter((o) => !o.parent));
+    this.scene.add(wings);
+    const hidden = [];
+    const culled = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) hidden.push(o);
+      if (o.frustumCulled) culled.push(o);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
+    this.lens.render(this.scene, this.camera, 0, 0);
+    for (const o of hidden) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
+    for (const o of [...wings.children]) o.removeFromParent();
+    wings.removeFromParent();
+  }
+
   setSkin(skin) {
     this.skin = skin;
     this._weaveHero();
@@ -877,6 +947,10 @@ export class GameWorld {
   // On slower devices, trade sharpness and then shadows for an even frame rate
   _keepSmooth(dt, s) {
     if (s.paused || dt <= 0) return;
+    if (LIGHT) {
+      this._keepSharpness(dt);
+      return;
+    }
     this.pacing = (this.pacing ?? 1 / 60) * 0.97 + dt * 0.03;
     this.settled = (this.settled || 0) + dt;
     if (this.settled < 2.5 || this.pacing < 1 / 42 || (this.saving || 0) >= 3) return;
@@ -893,6 +967,18 @@ export class GameWorld {
     this.resize();
   }
 
+  // Phones already start light: only the sharpness is left to trade, which never causes a pause
+  _keepSharpness(dt) {
+    this.pacing = (this.pacing ?? 1 / 60) * 0.95 + dt * 0.05;
+    this.settled = (this.settled || 0) + dt;
+    const now = this.renderer.getPixelRatio();
+    if (this.settled < 1.5 || this.pacing < 1 / 50 || now <= 0.9) return;
+    this.settled = 0;
+    this.pacing = 1 / 60;
+    this.renderer.setPixelRatio(Math.max(0.9, now - 0.3));
+    this.resize();
+  }
+
   // s: read-only view of the run, supplied by game.js
   update(dt, s) {
     this.time += dt;
@@ -901,9 +987,9 @@ export class GameWorld {
     this._keepSmooth(dt, s);
     const moved = s.moved;
     this.runnerMat.map.offset.y = (this.runnerMat.map.offset.y + moved / RUNNER_TILE) % 1;
-    this.runnerMat.normalMap.offset.y = this.runnerMat.map.offset.y * 64;
+    if (this.runnerMat.normalMap) this.runnerMat.normalMap.offset.y = this.runnerMat.map.offset.y * 64;
     this.streetMat.map.offset.y = (this.streetMat.map.offset.y + (moved * 57) / 170) % 1;
-    this.streetMat.normalMap.offset.y = this.streetMat.map.offset.y;
+    if (this.streetMat.normalMap) this.streetMat.normalMap.offset.y = this.streetMat.map.offset.y;
 
     // A new run starts back in the first place, so redress the whole street
     const redress = this.lastDist === undefined || s.dist < this.lastDist;
@@ -1046,6 +1132,7 @@ export class GameWorld {
       o.mesh.visible = true;
     }
 
+    if (LIGHT) this._groundShade(s);
     let n = 0;
     const d = this.dummy;
     for (const m of s.momos) {

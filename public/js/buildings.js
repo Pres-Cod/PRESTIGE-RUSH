@@ -1,6 +1,7 @@
 // Four styles of building: Newari brick, painted concrete, Rana-era stucco and stone lodges.
 // Each is made many times with different details, then restyled whenever it is reused.
 import * as THREE from 'three';
+import { LIGHT } from './device.js';
 import { brickMaterial, bricks, canvas, grey, houseMaterial, normalMap, shade, texture, weather, woodMaterial } from './art.js';
 import { bake, mat, mesh, windy } from './nepal.js';
 import { ageWall, hasPhoto, photoMaterial } from './photos.js';
@@ -164,7 +165,7 @@ function tileMaterial(colour) {
   }
   weather(ctx, 256, 256, 0.15, 0.5);
   const m = new THREE.MeshStandardMaterial({ map: texture(c), normalMap: normalMap(hc, 2.5), roughness: 0.95 });
-  for (const t of [m.map, m.normalMap]) t.repeat.set(2, 1);
+  for (const t of [m.map, m.normalMap]) t?.repeat.set(2, 1);
   return m;
 }
 
@@ -249,6 +250,7 @@ export function makeBuildings() {
   // Walls get their own copy of the materials so each building can be tinted separately
   const start = (list, index, h) => {
     const [front, wall] = list[index % list.length].map((m) => m.clone());
+    for (const m of [front, wall]) m.userData.live = true;
     const g = new THREE.Group();
     g.add(slab(6, h, 8.8, [wall, front, wall, wall, wall, wall], 0, h / 2, 0));
     g.userData = { design: index % list.length, tints: [front, wall].map((m) => [m, m.color.clone()]) };
@@ -362,11 +364,14 @@ export function makeBuildings() {
   for (const [style, count] of Object.entries(STREET_STOCK)) {
     stock[style] = Array.from({ length: count }, (_, i) => {
       const b = build[style](i);
+      if (LIGHT) bake(b);
       b.userData.style = style;
       return b;
     });
   }
+  const all = Object.values(stock).flat();
   return {
+    all,
     // A free building of this style, unlike its neighbour, with fresh proportions and colour
     take(style, neighbour) {
       const free = stock[style];
