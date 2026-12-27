@@ -57,6 +57,7 @@ const NEPALI = {
   'Khatra Player': 'खत्रा खेलाडी', 'Combo Weaver': 'कम्बो बुनकर', 'Chiya Power': 'चियाको शक्ति', 'Power Shopper': 'पावर सङ्कलक',
   'Trusted Installer': 'भरपर्दो कालिगड', 'Nepal Explorer': 'नेपाल यात्री',
   // Jokes
+  'You caught {n} momos while waiting!': 'पर्खँदा तपाईंले {n} मम समात्नुभयो!',
   'Moo? This is my road.': 'म्बाँ? यो मेरो बाटो हो।',
   "Slow down, I'm on lunch break.": 'बिस्तारै, म खाजा खाँदै छु।',
   'Woof! Nice carpet!': 'भौ भौ! राम्रो कार्पेट!',

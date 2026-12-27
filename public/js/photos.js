@@ -23,14 +23,17 @@ const PHOTO_FILES = {
   daySky: './assets/photos/day-sky.jpg', duskSky: './assets/photos/dusk-sky.jpg',
 };
 const photos = {};
-export const hasPhoto = (name) => Boolean(photos[name]);
+// Phones never download the bump pictures (names ending in N), so there the photo itself decides
+export const hasPhoto = (name) => Boolean(photos[LIGHT ? name.replace(/N$/, '') : name]);
 
 export function loadPhotos() {
-  return Promise.all(Object.entries(PHOTO_FILES).map(([name, src]) => new Promise((done) => {
+  const needed = Object.entries(PHOTO_FILES).filter(([name]) => !LIGHT || !name.endsWith('N'));
+  return Promise.all(needed.map(([name, src]) => new Promise((done) => {
     const img = new Image();
     img.onload = () => { photos[name] = img; done(); };
     img.onerror = () => done();
-    img.src = src;
+    img.crossOrigin = 'anonymous';
+    img.src = LIGHT ? src.replace('assets/photos/', 'assets/photos/small/') : src;
   })));
 }
 

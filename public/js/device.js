@@ -24,3 +24,27 @@ export function forDevice(image, most = 512) {
   shrunk.set(image, small);
   return small;
 }
+
+// Building the street is split into short steps, so the loading screen stays alive in between.
+// Like list.map(make), with a step after each item.
+export function* stepEach(list, make) {
+  const out = [];
+  for (const [i, item] of list.entries()) {
+    out.push(make(item, i));
+    yield;
+  }
+  return out;
+}
+
+export async function runSteps(steps, expected, report) {
+  let count = 0;
+  let since = performance.now();
+  while (!steps.next().done) {
+    count++;
+    if (performance.now() - since < 14) continue;
+    report(Math.min(1, count / expected));
+    await new Promise((go) => setTimeout(go, 0));
+    since = performance.now();
+  }
+  return count;
+}

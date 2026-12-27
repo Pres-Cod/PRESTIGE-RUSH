@@ -82,10 +82,10 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 class CarpetRush {
-  constructor() {
-    this.progress = loadProgress();
+  constructor(world, progress) {
+    this.progress = progress;
     this.sound = new SoundFX();
-    this.world = new GameWorld($('game-canvas'), getSkin(this.progress.skin));
+    this.world = world;
     // 'menu' | 'playing' | 'paused' | 'crashing' | 'over'
     this.state = 'menu';
     this.obstacles = [];
@@ -97,6 +97,7 @@ class CarpetRush {
     this._syncLang();
     $('go-logo').src = document.querySelector('.brand-logo').src;
     this._catchUp();
+    this._welcomeGift();
     this._renderMenu();
     loadPosters().then((images) => this.world.setPosters(images));
     loadLogo().then((img) => this.world.setLogo(img));
@@ -734,6 +735,16 @@ class CarpetRush {
     this._nextToast();
   }
 
+  // Momos caught on the loading screen are yours to keep
+  _welcomeGift() {
+    const n = Math.min(40, window.momosCaught || 0);
+    if (!n) return;
+    this.progress.bank += n;
+    saveProgress(this.progress);
+    this.toasts.push({ icon: '🥟', title: t('You caught {n} momos while waiting!', { n }), note: `+${num(n)} 🥟` });
+    this._nextToast();
+  }
+
   // Credit levels already reached in a save from before achievements existed
   _catchUp() {
     const earned = Object.keys(ACHIEVEMENTS).flatMap((kind) => trackAchievement(this.progress, kind, 0));
@@ -1098,6 +1109,11 @@ class CarpetRush {
   }
 }
 
+const loading = window.gameLoading || (() => {});
+const savedProgress = loadProgress();
 await loadPhotos();
-new CarpetRush();
+loading(0.2);
+const world = new GameWorld($('game-canvas'), getSkin(savedProgress.skin));
+await world.build((share) => loading(0.2 + share * 0.8));
+new CarpetRush(world, savedProgress);
 window.gameReady();

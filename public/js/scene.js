@@ -12,7 +12,7 @@ import {
   createRunnerTexture,
 } from './textures.js';
 import { hasPhoto, photoMaterial } from './photos.js';
-import { LIGHT } from './device.js';
+import { LIGHT, runSteps } from './device.js';
 import { Lens } from './lens.js';
 import { garment, taper, lump, personHead } from './people.js';
 import { paintCarpet, plainDesign } from './design.js';
@@ -134,15 +134,27 @@ export class GameWorld {
     this.sun.shadow.normalBias = 0.04;
     this.scene.add(this.sun, this.sun.target);
 
+  }
+
+  // report(share): called now and then with how much is finished, from 0 to 1
+  build(report) {
+    return runSteps(this._steps(), LIGHT ? 252 : 270, report);
+  }
+
+  * _steps() {
     this._buildSky();
+    yield;
     this._buildGround();
-    this._buildStreet();
+    yield;
+    yield* this._buildStreet();
     this._buildHero();
-    this._buildObstacles();
+    yield;
+    yield* this._buildObstacles();
     this._buildMomos();
     this._buildPowers();
     this._buildLetters();
     this._buildParticles();
+    yield;
     this.scene.traverse((o) => {
       if (o.isMesh && (Array.isArray(o.material) || o.material.isMeshStandardMaterial)) {
         o.castShadow = o.receiveShadow = true;
@@ -152,7 +164,7 @@ export class GameWorld {
     for (const m of this.ranges) m.castShadow = m.receiveShadow = false;
     this._refreshReflections();
     this.resize();
-    this._rehearse();
+    yield* this._rehearse();
   }
 
   _buildSky() {
@@ -254,7 +266,7 @@ export class GameWorld {
     this.scene.add(...this.verges, this.lake);
   }
 
-  _buildStreet() {
+  * _buildStreet() {
     this.scenery = [];
     const roofMat = hasPhoto('tilesN') ? photoMaterial('tiles', '#7d4433', 12, 2, 0.9) : brickMaterial('#6d4436');
     const woodMat = woodMaterial(0x5a3826);
@@ -293,14 +305,17 @@ export class GameWorld {
     };
 
     const grove = makeNature();
-    const buildings = (this.buildings = makeBuildings());
+    const buildings = (this.buildings = yield* makeBuildings());
     const last = {}; // the building most recently put up on each side
     const stupa = makeStupa();
+    yield;
     const shikhara = makeShikhara();
+    yield;
     const count = 15;
     const step = 10;
     for (const side of [-1, 1]) {
       for (let i = 0; i < count; i++) {
+        yield;
         const g = new THREE.Group();
         const z = -i * step + (side > 0 ? 4 : 0);
         const trees = grove(i + (side > 0 ? 20 : 0), false);
@@ -374,6 +389,7 @@ export class GameWorld {
 
     // Stalls, parked motorbikes, prayer wheels and more, reshuffled as they pass
     const goods = (this.goods = makeRoadside());
+    yield;
     for (const [side, spots] of [[-1, [-2, -27, -40, -77, -102, -115, -139]], [1, [-4, -29, -41, -79, -104, -113, -141]]]) {
       for (const z of spots) {
         const g = new THREE.Group();
@@ -402,6 +418,7 @@ export class GameWorld {
       return g;
     });
 
+    yield;
     // Street wires in the two old cities
     for (let i = 0; i < 6; i++) {
       const wires = makeWires(1);
@@ -412,6 +429,7 @@ export class GameWorld {
 
     // Couples greeting travellers from the roadside
     const couple = makeCouple();
+    yield;
     for (let i = 0; i < 4; i++) {
       const g = couple.clone();
       const side = i % 2 ? 1 : -1;
@@ -660,10 +678,10 @@ export class GameWorld {
     });
   }
 
-  _buildObstacles() {
+  * _buildObstacles() {
     this.deliveryMat = std(0xffffff, 0.6, { map: createDeliveryTexture() });
     this.recent = {};
-    this.pools = makeObstacles(this.deliveryMat);
+    this.pools = yield* makeObstacles(this.deliveryMat);
     for (const pool of Object.values(this.pools)) this.scene.add(...pool);
   }
 
@@ -869,7 +887,7 @@ export class GameWorld {
 
   // Draw everything once, out of sight, while the game is still loading. Otherwise each new
   // building or animal would freeze the game for a moment the first time it came into view.
-  _rehearse() {
+  * _rehearse() {
     const wings = new THREE.Group();
     wings.add(...[...this.buildings.all, ...this.goods].filter((o) => !o.parent));
     this.scene.add(wings);
@@ -881,7 +899,17 @@ export class GameWorld {
       o.visible = true;
       o.frustumCulled = false;
     });
-    this.lens.render(this.scene, this.camera, 0, 0);
+    // A few at a time; the lights stay on, because surfaces are prepared for the lights they are under
+    const all = this.scene.children.flatMap((o) => (o === wings ? wings.children : o)).filter((o) => !o.isLight);
+    for (const o of all) o.visible = false;
+    for (let i = 0; i < all.length; i += 10) {
+      const some = all.slice(i, i + 10);
+      for (const o of some) o.visible = true;
+      this.lens.render(this.scene, this.camera, 0, 0);
+      for (const o of some) o.visible = false;
+      yield;
+    }
+    for (const o of all) o.visible = true;
     for (const o of hidden) o.visible = false;
     for (const o of culled) o.frustumCulled = true;
     this.gateMaps.forEach((map) => this.renderer.initTexture(map));
@@ -1033,7 +1061,11 @@ export class GameWorld {
     this.heroBody.rotation.x = s.crashed ? -0.5 : Math.max(-0.3, Math.min(0.35, s.vy * 0.025));
     this.hatTime = s.crashed ? (this.hatTime || 0) + dt : 0;
     const up = this.hatTime;
-    this.topi.position.set(up * 0.5, 1.035 + up * 4.6 - up * up * 3.6, up * 0.7);
+    // In the open air during a crash, on the rider's head otherwise
+    if ((this.topi.parent === this.hero) !== up > 0) (up > 0 ? this.hero : this.rider).add(this.topi);
+    this.topi.scale.setScalar(up > 0 ? 1.5 : 1);
+    if (up > 0) this.topi.position.set(up * 0.9, 1.1 + up * 5.2 - up * up * 3.4, up * 0.8);
+    else this.topi.position.set(0, 1.035, 0);
     this.topi.rotation.set(up * 9, 0, up * 5);
     const squash = s.ducking ? 0.5 : 1;
     this.rider.scale.y += (squash - this.rider.scale.y) * Math.min(1, dt * 22);

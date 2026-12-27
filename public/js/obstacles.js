@@ -1,6 +1,7 @@
 // Everything standing or walking in the road.
 // type says how to beat it: 'truck' (go round), 'low' (jump) or 'high' (duck).
 import * as THREE from 'three';
+import { stepEach } from './device.js';
 import { carpetMaterial, shade, weather, woodMaterial } from './art.js';
 import { makeAnimals } from './animals.js';
 import { bake, mat, mesh, paint, windy } from './nepal.js';
@@ -59,7 +60,7 @@ const STOCK = {
 export const ANIMALS = ['cow', 'dog', 'monkey', 'langur'];
 export const VEHICLES = ['goods', 'bus', 'tempo', 'taxi', 'tractor', 'rickshaw'];
 
-export function makeObstacles(deliveryMat) {
+export function* makeObstacles(deliveryMat) {
   const gold = mat(BRAND.goldHex, 0.4, { metalness: 0.3 });
   const dark = mat(0x1a1a22, 0.8);
   const glass = mat(0x1c2831, 0.12, { metalness: 0.5 });
@@ -455,8 +456,9 @@ export function makeObstacles(deliveryMat) {
 
   const pools = {};
   for (const [type, kinds] of Object.entries(STOCK)) {
-    pools[type] = kinds.flatMap(([kind, count, len, top]) =>
-      Array.from({ length: count }, (_, i) => {
+    pools[type] = [];
+    for (const [kind, count, len, top] of kinds) {
+      pools[type].push(...(yield* stepEach(Array.from({ length: count }), (_, i) => {
         const g = animals[kind] ? animals[kind](i) : new THREE.Group();
         if (build[kind]) build[kind](g, i);
         if (kind === 'bamboo') {
@@ -471,8 +473,8 @@ export function makeObstacles(deliveryMat) {
         Object.assign(g.userData, { kind, len, top });
         g.visible = false;
         return g;
-      })
-    );
+      })));
+    }
   }
   return pools;
 }
