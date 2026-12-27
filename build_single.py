@@ -1,0 +1,28 @@
+"""Pack public/ into one self-contained page: dist/index.html (three.js loads from a CDN)."""
+import base64, pathlib, re
+
+root = pathlib.Path(__file__).parent
+pub = root / 'public'
+code = ["import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';"]
+for name in ['audio', 'progress', 'design', 'rivals', 'textures', 'art', 'scene', 'game']:
+    src = (pub / 'js' / f'{name}.js').read_text()
+    src = re.sub(r"^import\s[^;]*?from\s+'[^']+';\n", '', src, flags=re.M)
+    code.append(re.sub(r'^export (?=(async |const|function|class))', '', src, flags=re.M))
+logo = 'data:image/png;base64,' + base64.b64encode((pub / 'assets/prestige-logo.png').read_bytes()).decode()
+js = '\n'.join(code).replace("loadImg('./assets/prestige-logo.png')", "loadImg(document.querySelector('.brand-logo').src)")
+
+html = (pub / 'index.html').read_text()
+html = re.sub(r'\s*<script type="importmap">.*?</script>', '', html, flags=re.S)
+html = re.sub(r'\s*<link rel="icon"[^>]*>', '', html)
+html = html.replace('<link rel="stylesheet" href="./styles.css" />', '<style>\n' + (pub / 'styles.css').read_text() + '</style>')
+html = html.replace('./assets/prestige-logo.png', logo)
+html = html.replace('<script type="module" src="./js/game.js"></script>', '<script type="module">\n' + js + '</script>')
+assert './' not in re.sub(r'base64,[^"]+', '', html), 'a local file reference was left behind'
+(root / 'dist').mkdir(exist_ok=True)
+(root / 'dist/index.html').write_text(html)
+# Any address on the site opens the game
+(root / 'dist/_redirects').write_text('/* /index.html 200\n')
+# Same page at the top level, so uploading the whole project folder works too
+(root / 'index.html').write_text(html)
+(root / '_redirects').write_text('/* /index.html 200\n')
+print(len(html), 'bytes')

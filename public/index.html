@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e2c4c" />
+  <title>Prestige Carpet Rush</title>
+  <meta name="description" content="A 3D endless runner game in which a rider steers a flying carpet down a three-lane Kathmandu street. Players change lanes, jump rolled rugs, duck under marigold gates, dodge trucks, collect momos, grab power-ups, complete missions and buy new carpets. Realistic brick, cobblestone and mountain scenery with Prestige Flooring branding. Similar to Subway Surfers or Temple Run." />
+  <link rel="icon" type="image/png" href="./assets/prestige-logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas" aria-label="Prestige Carpet Rush, a 3D flying carpet game"></canvas>
+    <div id="floating-layer" aria-hidden="true"></div>
+
+    <div class="corner">
+      <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause" hidden>
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>
+      </button>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound">
+        <svg id="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5 6 9H2v6h4l5 4V5Z"/>
+          <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/>
+        </svg>
+        <svg id="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" hidden>
+          <path d="M11 5 6 9H2v6h4l5 4V5Z"/>
+          <path d="m22 9-6 6M16 9l6 6"/>
+        </svg>
+      </button>
+    </div>
+
+    <div id="hud" class="hud" hidden>
+      <div class="hud-main">
+        <div id="hud-score" class="hud-score">0</div>
+        <div class="hud-sub"><span>🥟 <b id="hud-momos">0</b></span><span id="hud-dist">0 m</span></div>
+      </div>
+      <div class="combo">
+        <span id="hud-mult" class="mult">x1</span>
+        <div class="combo-bar"><i id="hud-combo-fill"></i></div>
+      </div>
+      <div id="hud-word" class="word" aria-label="Letters of PRESTIGE collected"></div>
+      <div class="powers">
+        <span id="power-turbo" class="power" hidden>☕</span>
+        <span id="power-magnet" class="power" hidden>🧲</span>
+        <span id="power-shield" class="power" hidden>🛡️</span>
+        <span id="power-double" class="power" hidden>✨</span>
+      </div>
+    </div>
+    <ol id="hud-race" class="race" aria-label="Race positions"></ol>
+    <div id="hint" class="hint" role="status" hidden></div>
+
+    <div id="toast" class="toast" role="status" hidden>
+      <div id="toast-icon" class="toast-icon"></div>
+      <div>
+        <div id="toast-title" class="toast-title"></div>
+        <div id="toast-note" class="toast-note"></div>
+      </div>
+    </div>
+
+    <section id="overlay-menu" class="overlay menu">
+      <div class="menu-top">
+        <img class="brand-logo" src="./assets/prestige-logo.png" alt="Prestige Flooring" draggable="false" />
+        <h1>Carpet Rush</h1>
+      </div>
+      <div class="menu-bottom">
+        <ul id="menu-missions" class="missions" aria-label="Missions"></ul>
+        <button id="menu-rank" class="rank" type="button"></button>
+        <div class="stats"><span>Best <b id="menu-best">0</b></span><span>Momos <b id="menu-bank">0</b></span></div>
+        <div class="btn-row">
+          <button id="btn-shop" class="ghost-btn" type="button">Carpets</button>
+          <button id="btn-play" class="play-btn" type="button">Play</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay-pause" class="overlay dim" hidden>
+      <div class="card">
+        <h2>Paused</h2>
+        <button id="btn-resume" class="play-btn" type="button">Resume</button>
+        <button id="btn-quit" class="ghost-btn" type="button">Quit to menu</button>
+      </div>
+    </section>
+
+    <section id="overlay-over" class="overlay dim branded" hidden>
+      <div class="card">
+        <div class="go-brand">
+          <img id="go-logo" alt="Prestige Flooring" draggable="false" />
+          <div class="go-tag">Wall-to-wall excellence</div>
+        </div>
+        <h2 id="go-place"></h2>
+        <div id="go-line" class="go-line"></div>
+        <div class="go-main">
+          <figure>
+            <canvas id="go-carpet" width="480" height="640" role="img"></canvas>
+            <figcaption><b id="go-design"></b><span id="go-design-note"></span></figcaption>
+          </figure>
+          <div class="go-side">
+            <div id="go-score" class="go-score">0</div>
+        <div class="stats"><span id="go-new-best" class="new-best">New best</span><span>Best <b id="go-best">0</b></span><span>🥟 <b id="go-momos">+0</b></span></div>
+            <div id="go-word" class="word big" role="img"></div>
+          </div>
+        </div>
+        <ol id="go-race" class="tiles" aria-label="Race result"></ol>
+        <div id="go-unlocked" class="chips" aria-label="Achievements earned this run" hidden></div>
+        <button id="go-rank" class="rank" type="button"></button>
+        <button id="btn-revive" class="gold-btn" type="button"></button>
+        <div class="btn-row">
+          <button id="btn-menu" class="ghost-btn" type="button">Menu</button>
+          <button id="btn-retry" class="play-btn" type="button">Play again</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="modal-shop" class="overlay dim top" hidden>
+      <div class="card" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+        <div class="shop-head">
+          <h2 id="shop-title">Carpets</h2>
+          <span class="bank">🥟 <b id="shop-bank">0</b></span>
+          <button id="btn-close-shop" class="close-btn" type="button" aria-label="Close">&times;</button>
+        </div>
+        <div id="shop-grid" class="skins-grid"></div>
+      </div>
+    </div>
+
+    <div id="modal-awards" class="overlay dim top" hidden>
+      <div class="card awards" role="dialog" aria-modal="true" aria-labelledby="awards-title">
+        <div class="shop-head">
+          <h2 id="awards-title">Achievements</h2>
+          <span class="bank">🏆 <b id="awards-level">0</b></span>
+          <button id="btn-close-awards" class="close-btn" type="button" aria-label="Close">&times;</button>
+        </div>
+        <ul id="awards-list" class="missions" tabindex="0" aria-label="Achievements"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>

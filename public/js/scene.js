@@ -1,0 +1,851 @@
+import * as THREE from 'three';
+import {
+  BRAND,
+  createArchTexture,
+  createBillboardTexture,
+  createDeliveryTexture,
+  createDhakaTexture,
+  createDuckSignTexture,
+  createHeroCarpetTexture,
+  createLetterTexture,
+  createNameTexture,
+  createPrestigeBannerTexture,
+  createRugRollTexture,
+  createRunnerTexture,
+  createSpiralCapTexture,
+  createTruckTexture,
+} from './textures.js';
+import { paintCarpet } from './design.js';
+import {
+  brickMaterial,
+  carpetMaterial,
+  cobbleMaterial,
+  houseMaterial,
+  momoGeometry,
+  mountainRange,
+  skyMaterial,
+  woodMaterial,
+} from './art.js';
+
+import { WORD } from './progress.js';
+
+export const LANE_W = 2.6;
+export const HOVER_Y = 0.9;
+export const TRUCK_LEN = 7;
+const VIEW = 135;
+const RUNNER_TILE = 17;
+const MAX_MOMOS = 160;
+
+// Bend the world gently downwards so the street rolls over the horizon.
+THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace(
+  'gl_Position = projectionMatrix * mvPosition;',
+  // Skipped for the sun's orthographic shadow camera
+  'if (projectionMatrix[2][3] != 0.0) mvPosition.y -= 0.0009 * mvPosition.z * mvPosition.z;\n gl_Position = projectionMatrix * mvPosition;'
+);
+
+const theme = (top, mid, horizon, sun, stars = 0) => ({
+  top: new THREE.Color(top),
+  mid: new THREE.Color(mid),
+  horizon: new THREE.Color(horizon),
+  sun: new THREE.Color(sun),
+  stars,
+});
+
+export const ZONES = [
+  { name: 'Thamel Morning', ...theme('#2f68a8', '#8db4d3', '#e9dcc8', '#fff0d6') },
+  { name: 'Patan Golden Hour', ...theme('#3f5284', '#c98f74', '#f0bd86', '#ffc27d') },
+  { name: 'Pokhara Dusk', ...theme('#17203f', '#4a4a75', '#b67f86', '#c9b4e0', 0.8) },
+  { name: 'Everest Dawn', ...theme('#2a68a3', '#86b2cf', '#efd3cd', '#fff1e6') },
+];
+
+const std = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+const box = (w, h, d, mat, x = 0, y = 0, z = 0) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  return m;
+};
+
+export class GameWorld {
+  constructor(canvas, skin) {
+    this.canvas = canvas;
+    this.logo = null;
+    this.skin = skin;
+    this.time = 0;
+    this.shake = 0;
+    this.bump = 0;
+    this.zoneMix = 0;
+
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.Fog(0xffffff, 55, VIEW);
+    this.camera = new THREE.PerspectiveCamera(58, 1, 0.3, 420);
+
+    this.scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x6b5443, 0.55));
+    this.sun = new THREE.DirectionalLight(0xffffff, 3.1);
+    this.sun.position.set(14, 24, 2);
+    this.sun.target.position.set(0, 0, -16);
+    this.sun.castShadow = true;
+    const cam = this.sun.shadow.camera;
+    cam.left = -34;
+    cam.right = 30;
+    cam.top = 24;
+    cam.bottom = -24;
+    cam.far = 80;
+    this.sun.shadow.mapSize.setScalar(window.innerWidth < 700 ? 1024 : 2048);
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.04;
+    this.scene.add(this.sun, this.sun.target);
+
+    this._buildSky();
+    this._buildGround();
+    this._buildStreet();
+    this._buildHero();
+    this._buildObstacles();
+    this._buildMomos();
+    this._buildPowers();
+    this._buildChoices();
+    this._buildParticles();
+    this.scene.traverse((o) => {
+      if (o.isMesh && (Array.isArray(o.material) || o.material.isMeshStandardMaterial)) {
+        o.castShadow = o.receiveShadow = true;
+      }
+    });
+    for (const m of [this.runner, this.street]) m.castShadow = false;
+    for (const m of this.ranges) m.castShadow = m.receiveShadow = false;
+    this._refreshReflections();
+    this.resize();
+  }
+
+  _buildSky() {
+    this.skyMat = skyMaterial(ZONES[0]);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(220, 24, 16), this.skyMat);
+    this.scene.add(this.sky);
+
+    const stars = new Float32Array(360);
+    for (let i = 0; i < 120; i++) {
+      stars[i * 3] = (Math.random() - 0.5) * 260;
+      stars[i * 3 + 1] = 35 + Math.random() * 80;
+      stars[i * 3 + 2] = -170;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(stars, 3));
+    this.starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, transparent: true, opacity: 0, fog: false });
+    this.scene.add(new THREE.Points(starGeo, this.starMat));
+
+    this.ranges = [mountainRange(440, 100, 104, 3.7, 0.3), mountainRange(400, 60, 46, 9.2, 0.55)];
+    this.ranges[0].position.set(0, -6, -200);
+    this.ranges[1].position.set(0, -4, -152);
+    this.scene.add(...this.ranges);
+
+    // Prestige blimp drifting over the rooftops
+    this.blimp = new THREE.Group();
+    this.blimpMat = new THREE.MeshBasicMaterial({ map: createBillboardTexture(), fog: false });
+    const hull = new THREE.Mesh(new THREE.SphereGeometry(3.2, 20, 14), std(BRAND.navyHex, 0.4, { fog: false }));
+    hull.scale.set(1.8, 0.85, 0.85);
+    hull.position.y = 5.6;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.72, 0.2, 8, 28), std(BRAND.goldHex, 0.35, { fog: false }));
+    ring.rotation.y = Math.PI / 2;
+    ring.position.y = 5.6;
+    this.blimp.add(hull, ring, new THREE.Mesh(new THREE.PlaneGeometry(9.5, 4.75), this.blimpMat));
+    this.scene.add(this.blimp);
+  }
+
+  // Reflections and ambient light come from the actual sky
+  _refreshReflections() {
+    this.pmrem ??= new THREE.PMREMGenerator(this.renderer);
+    const probe = new THREE.Scene();
+    probe.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), this.skyMat));
+    const old = this.envTarget;
+    this.envTarget = this.pmrem.fromScene(probe, 0.03);
+    this.scene.environment = this.envTarget.texture;
+    this.scene.environmentIntensity = 0.65;
+    old?.dispose();
+  }
+
+  _buildGround() {
+    this.runnerMat = carpetMaterial(createRunnerTexture(), 36, 640);
+    this.runnerMat.map.repeat.set(1, 170 / RUNNER_TILE);
+    // Enough segments for the horizon bend to look smooth
+    const runner = (this.runner = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 170, 1, 60), this.runnerMat));
+    runner.rotation.x = -Math.PI / 2;
+    runner.position.set(0, 0.03, -65);
+
+    this.streetMat = cobbleMaterial();
+    this.streetMat.map.repeat.set(16, 34);
+    this.streetMat.normalMap.repeat.set(16, 34);
+    const street = (this.street = new THREE.Mesh(new THREE.PlaneGeometry(80, 170, 1, 60), this.streetMat));
+    street.rotation.x = -Math.PI / 2;
+    street.position.z = -65;
+    this.scene.add(runner, street);
+  }
+
+  _buildStreet() {
+    this.scenery = [];
+    const roofMat = brickMaterial('#6d4436');
+    const woodMat = woodMaterial(0x5a3826);
+    const goldMat = std(BRAND.goldHex, 0.35, { metalness: 0.4 });
+    const fronts = ['#8f4a35', '#a8704a', '#7d4a40', '#96897a', '#b08a62'].map((c, i) => ({
+      front: houseMaterial(c, i),
+      side: brickMaterial(c),
+    }));
+
+    this.bannerMat = new THREE.MeshBasicMaterial({ map: createPrestigeBannerTexture(), side: THREE.DoubleSide });
+    this.archMat = new THREE.MeshBasicMaterial({ map: createArchTexture() });
+    const awningMat = std(BRAND.crimsonHex, 0.85);
+    const navyMat = std(BRAND.navyHex, 0.6);
+    const rollMats = [BRAND.crimsonHex, BRAND.goldHex, BRAND.navyHex, 0x0f6b6e].map((c) => std(c, 0.95));
+    const standGeo = new THREE.CylinderGeometry(0.2, 0.2, 2.1, 12);
+    // Turns a house into a Prestige showroom: sign, awning, hanging sign and carpet rolls
+    const showroom = (g, side) => {
+      const front = -side * 3;
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.58), this.archMat);
+      sign.position.set(front - side * 0.06, 4.1, 0);
+      sign.rotation.y = (-side * Math.PI) / 2;
+      const blade = box(2.7, 1.35, 0.16, [navyMat, navyMat, navyMat, navyMat, this.bannerMat, navyMat], front - side * 1.4, 5.75, 4);
+      g.add(sign, blade, box(1.3, 0.12, 8.4, awningMat, front - side * 0.65, 3.1, 0));
+      for (let k = 0; k < 7; k++) {
+        const r = new THREE.Mesh(standGeo, rollMats[k % 4]);
+        r.position.set(front - side * 0.45, 1.05, -3.3 + k * 1.1);
+        g.add(r);
+      }
+    };
+
+    const place = (obj, z, span) => {
+      obj.userData = { z, span };
+      this.scene.add(obj);
+      this.scenery.push(obj);
+    };
+
+    const count = 15;
+    const step = 10;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < count; i++) {
+        const g = new THREE.Group();
+        if (i % 7 === 3) {
+          // Tiered temple
+          for (let t = 0; t < 3; t++) {
+            const s = 1 - t * 0.26;
+            g.add(box(5 * s, 2.2, 5 * s, fronts[0].side, 0, 1.5 + t * 3.1, 0));
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(5.4 * s, 1.7, 4), roofMat);
+            roof.rotation.y = Math.PI / 4;
+            roof.position.y = 3.3 + t * 3.1;
+            g.add(roof);
+          }
+          const spire = new THREE.Mesh(new THREE.ConeGeometry(0.3, 2, 8), goldMat);
+          spire.position.y = 11.3;
+          g.add(spire);
+          g.position.x = side * 12.4;
+          g.scale.setScalar(0.92);
+        } else {
+          const h = 7 + ((i * 7 + (side > 0 ? 3 : 0)) % 5) * 1.1;
+          const m = fronts[(i * 2 + (side > 0 ? 1 : 0)) % fronts.length];
+          const mats = [m.side, m.side, m.side, m.side, m.front, m.side];
+          mats[side > 0 ? 1 : 0] = m.front;
+          g.add(box(6, h, 8.8, mats, 0, h / 2, 0), box(7.6, 0.5, 9.6, roofMat, 0, h + 0.2, 0));
+          g.add(box(5, 0.9, 7, woodMat, 0, h + 0.8, 0));
+          if (i % 7 === 1) showroom(g, side);
+          g.position.x = side * 10.6;
+        }
+        place(g, -i * step + (side > 0 ? 4 : 0), count * step);
+      }
+    }
+
+    // Prestige banners on poles
+    for (let i = 0; i < 12; i++) {
+      const g = new THREE.Group();
+      const side = i % 2 ? 1 : -1;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 5.4, 8), goldMat);
+      pole.position.y = 2.7;
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), this.bannerMat);
+      flag.position.set(side * 1.25, 4.6, 0);
+      g.add(pole, flag);
+      g.position.x = side * 5.1;
+      place(g, -Math.floor(i / 2) * 25 - 8, 150);
+    }
+
+    // Prestige arch over the whole street
+    const arch = new THREE.Group();
+    for (const x of [-5.9, 5.9]) {
+      arch.add(box(0.7, 8.6, 0.7, navyMat, x, 4.3, 0), box(0.95, 0.3, 0.95, goldMat, x, 8.7, 0), box(1, 0.6, 1, awningMat, x, 0.3, 0));
+    }
+    const panel = [navyMat, navyMat, navyMat, navyMat, this.archMat, navyMat];
+    arch.add(box(12.4, 2.33, 0.4, panel, 0, 7.4, 0.2));
+    place(arch, -63, 150);
+
+    // Prayer flags strung across the street
+    const colours = [0x2a69b8, 0xf8f5ef, 0xd13b40, 0x2e8b57, 0xf2c138];
+    const flagMats = colours.map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    const flagGeo = new THREE.PlaneGeometry(0.62, 0.72);
+    for (let i = 0; i < 5; i++) {
+      const g = new THREE.Group();
+      const pts = [];
+      for (let k = 0; k <= 16; k++) {
+        const x = -8 + k;
+        const y = 7 + (x * x) / 40;
+        pts.push(new THREE.Vector3(x, y, 0));
+        const f = new THREE.Mesh(flagGeo, flagMats[k % 5]);
+        f.position.set(x, y - 0.38, 0);
+        g.add(f);
+      }
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x4a3b36 })));
+      place(g, -i * 30 - 18, 150);
+    }
+  }
+
+  _buildHero() {
+    this.hero = new THREE.Group();
+    this.heroBody = new THREE.Group();
+    this.hero.add(this.heroBody);
+    this.scene.add(this.hero);
+
+    this.carpetGeo = new THREE.BoxGeometry(2.05, 0.1, 1.5, 8, 1, 14);
+    this.carpetBase = this.carpetGeo.attributes.position.array.slice();
+    this.carpetTop = carpetMaterial(createHeroCarpetTexture(this.skin), 14, 10);
+    this.carpetSide = std(this.skin.accent, 0.7);
+    const s = this.carpetSide;
+    this.heroBody.add(new THREE.Mesh(this.carpetGeo, [s, s, this.carpetTop, s, s, s]));
+
+    const gold = std(BRAND.goldHex, 0.4, { metalness: 0.3 });
+    this.tassels = [];
+    for (let i = 0; i < 6; i++) {
+      const t = new THREE.Group();
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.055, 0.36, 6), gold);
+      cord.rotation.x = Math.PI / 2;
+      cord.position.z = 0.18;
+      t.add(cord);
+      t.position.set(-0.9 + i * 0.36, 0, 0.74);
+      this.heroBody.add(t);
+      this.tassels.push(t);
+    }
+
+    // Rider sits at the front so the woven logo stays visible from behind
+    this.rider = new THREE.Group();
+    const skinTone = std(0xa86e48, 0.6);
+    this.kurta = std(this.skin.accent, 0.8);
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.34, 6, 16), this.kurta);
+    torso.position.y = 0.4;
+    torso.scale.z = 0.75;
+    const legs = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 10), std(0xcfc4ae, 0.95));
+    legs.scale.set(1.0, 0.34, 0.72);
+    legs.position.y = 0.14;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 20, 16), skinTone);
+    head.scale.set(0.92, 1.15, 1);
+    head.position.y = 0.92;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.14, 10), skinTone);
+    neck.position.y = 0.76;
+    const vest = new THREE.Mesh(new THREE.CapsuleGeometry(0.215, 0.2, 6, 16), std(0x2a2d35, 0.9));
+    vest.scale.z = 0.78;
+    vest.position.y = 0.43;
+    const topi = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.125, 0.165, 0.19, 20),
+      std(0xffffff, 0.8, { map: createDhakaTexture() })
+    );
+    topi.position.y = 1.06;
+    topi.rotation.z = -0.12;
+    this.rider.add(torso, vest, legs, neck, head, topi);
+    this.arms = [-1, 1].map((side) => {
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.4, 4, 10), this.kurta);
+      arm.position.set(side * 0.32, 0.5, 0);
+      arm.rotation.z = side * 0.9;
+      this.rider.add(arm);
+      return arm;
+    });
+    this.rider.position.set(0, 0.03, -0.42);
+    this.heroBody.add(this.rider);
+
+    this._buildRivals();
+
+    this.shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 24),
+      new THREE.MeshBasicMaterial({ color: 0x05080f, transparent: true, opacity: 0.22, depthWrite: false })
+    );
+    this.shadow.rotation.x = -Math.PI / 2;
+    this.scene.add(this.shadow);
+
+    this.bubble = new THREE.Mesh(
+      new THREE.SphereGeometry(1.45, 24, 16),
+      new THREE.MeshBasicMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.24, depthWrite: false })
+    );
+    this.bubble.position.y = 0.4;
+    this.hero.add(this.bubble);
+    this.magnetRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.5, 0.05, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0xff5a5f, transparent: true, opacity: 0.8 })
+    );
+    this.magnetRing.rotation.x = Math.PI / 2;
+    this.hero.add(this.magnetRing);
+  }
+
+  // Rivals reuse the hero's model, with their own carpet, kurta and name tag
+  _buildRivals() {
+    this.rivals = [0, 1].map(() => {
+      const top = carpetMaterial(createHeroCarpetTexture(this.skin), 14, 10);
+      const side = this.carpetSide.clone();
+      const kurta = this.kurta.clone();
+      const swap = new Map([[this.carpetTop, top], [this.carpetSide, side], [this.kurta, kurta]]);
+      const own = (m) => swap.get(m) || m;
+      const body = this.heroBody.clone();
+      body.traverse((o) => {
+        if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
+      });
+      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+      tag.scale.set(1.7, 0.53, 1);
+      tag.position.y = 1.75;
+      const group = new THREE.Group();
+      group.add(body, tag);
+      group.visible = false;
+      this.scene.add(group);
+      return { group, body, tag, top, side, kurta, rider: body.children[body.children.length - 1] };
+    });
+  }
+
+  setRivals(list) {
+    this.rivalList = list;
+    list.forEach(({ name, skin }, i) => {
+      const r = this.rivals[i];
+      r.top.map.dispose();
+      r.top.map = createHeroCarpetTexture(skin, this.logo);
+      r.side.color.set(skin.accent);
+      r.kurta.color.set(skin.accent);
+      r.tag.material.map?.dispose();
+      r.tag.material.map = createNameTexture(name, skin.primary);
+      r.tag.material.needsUpdate = true;
+    });
+  }
+
+  _buildObstacles() {
+    const gold = std(BRAND.goldHex, 0.4, { metalness: 0.3 });
+    const dark = std(0x1a1a22, 0.8);
+    const tarp = std(0x4a5148, 0.95);
+    const red = new THREE.MeshBasicMaterial({ color: 0xff4438 });
+    const wood = woodMaterial(0x7a4a30);
+    const roll = carpetMaterial(createRugRollTexture(), 16, 12);
+    const cap = std(0xffffff, 0.8, { map: createSpiralCapTexture() });
+    const sign = new THREE.MeshBasicMaterial({ map: createDuckSignTexture() });
+    const marigold = [std(0xff8a1f, 0.9), std(0xffc52e, 0.9)];
+    const trucks = ['#2b5f4c', '#2c4f78', '#94402c'].map((c) => ({
+      side: std(c, 0.38, { metalness: 0.35 }),
+      back: std(0xffffff, 0.6, { map: createTruckTexture(c) }),
+    }));
+    this.deliveryMat = std(0xffffff, 0.6, { map: createDeliveryTexture() });
+    trucks.push({ side: std(BRAND.navyHex, 0.38, { metalness: 0.35 }), back: this.deliveryMat });
+    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 2.3, 14);
+    const flowerGeo = new THREE.SphereGeometry(0.13, 8, 6);
+    const rollGeo = new THREE.CylinderGeometry(0.45, 0.45, 2.35, 20);
+
+    const build = {
+      truck: (i) => {
+        const t = trucks[i % trucks.length];
+        const g = new THREE.Group();
+        g.add(box(2.15, 2.3, 5.1, [t.side, t.side, t.side, t.side, t.back, t.side], 0, 1.75, 0.95));
+        g.add(box(2.05, 1.9, 1.5, t.side, 0, 1.5, -2.6), box(2.22, 0.1, 5.2, tarp, 0, 2.94, 0.95), box(2.26, 0.12, 0.12, gold, 0, 2.92, 3.5));
+        g.add(box(2.15, 0.22, 0.2, dark, 0, 0.5, 3.45));
+        for (const x of [-0.82, 0.82]) g.add(box(0.3, 0.2, 0.06, red, x, 0.78, 3.52));
+        for (const z of [-2.4, 1.2, 2.5]) {
+          const w = new THREE.Mesh(wheelGeo, dark);
+          w.rotation.z = Math.PI / 2;
+          w.position.set(0, 0.42, z);
+          g.add(w);
+        }
+        return g;
+      },
+      low: () => {
+        const g = new THREE.Group();
+        const r = new THREE.Mesh(rollGeo, [roll, cap, cap]);
+        r.rotation.z = Math.PI / 2;
+        r.position.y = 0.46;
+        g.add(r);
+        return g;
+      },
+      high: () => {
+        const g = new THREE.Group();
+        for (const x of [-1.15, 1.15]) g.add(box(0.16, 3.5, 0.16, wood, x, 1.75, 0));
+        g.add(box(2.6, 1.5, 0.22, wood, 0, 2.55, 0), box(2.2, 0.62, 0.06, sign, 0, 2.55, 0.15));
+        for (let k = 0; k < 11; k++) {
+          const f = new THREE.Mesh(flowerGeo, marigold[k % 2]);
+          const x = -1.1 + k * 0.22;
+          f.position.set(x, 1.72 + x * x * 0.12, 0.16);
+          g.add(f);
+        }
+        return g;
+      },
+    };
+    this.pools = {};
+    for (const [type, n] of [['truck', 16], ['low', 26], ['high', 26]]) {
+      this.pools[type] = Array.from({ length: n }, (_, i) => {
+        const mesh = build[type](i);
+        mesh.visible = false;
+        this.scene.add(mesh);
+        return mesh;
+      });
+    }
+  }
+
+  takeObstacle(type) {
+    return this.pools[type].pop() || null;
+  }
+
+  releaseObstacle(type, mesh) {
+    mesh.visible = false;
+    this.pools[type].push(mesh);
+  }
+
+  _buildMomos() {
+    const dough = new THREE.MeshPhysicalMaterial({
+      color: 0xf3e2c0,
+      roughness: 0.42,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.4,
+      emissive: 0x5a3c1c,
+      emissiveIntensity: 0.22,
+    });
+    const plate = std(0xd9a441, 0.25, { metalness: 0.85, emissive: 0x7a4c0c, emissiveIntensity: 0.45 });
+    const ringGeo = new THREE.TorusGeometry(0.47, 0.035, 8, 28);
+    this.momoMeshes = [[momoGeometry(), dough], [ringGeo, plate]].map(([geo, mat]) => {
+      const m = new THREE.InstancedMesh(geo, mat, MAX_MOMOS);
+      m.frustumCulled = false;
+      m.count = 0;
+      this.scene.add(m);
+      return m;
+    });
+    this.dummy = new THREE.Object3D();
+  }
+
+  _buildPowers() {
+    const halo = (color) => {
+      const m = new THREE.Mesh(
+        new THREE.TorusGeometry(0.8, 0.07, 8, 32),
+        new THREE.MeshBasicMaterial({ color })
+      );
+      return m;
+    };
+    const make = (color, ...parts) => {
+      const g = new THREE.Group();
+      g.add(halo(color), ...parts);
+      g.visible = false;
+      this.scene.add(g);
+      return g;
+    };
+    const tea = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.25, 0.7, 16), std(0x9a5a2a, 0.12));
+    const foam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.08, 16), std(0xf6e6c2, 0.6));
+    foam.position.y = 0.36;
+    const magnet = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.12, 10, 20, Math.PI), std(0xe03a3e, 0.4));
+    const tips = [-0.34, 0.34].map((x) => box(0.24, 0.22, 0.24, std(0xf4f4f4, 0.3), x, -0.1, 0));
+    const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), std(0x58c9f0, 0.2, { flatShading: true }));
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), std(0xffc52e, 0.25, { flatShading: true }));
+    this.powerMeshes = {
+      turbo: make(0xff8a1f, tea, foam),
+      magnet: make(0xff5a5f, magnet, ...tips),
+      shield: make(0x7fe0ff, orb),
+      double: make(0xffd34d, gem),
+    };
+  }
+
+  // Design choices to fly through, and the collectable letters of PRESTIGE
+  _buildChoices() {
+    const frame = std(BRAND.goldHex, 0.35, { metalness: 0.4 });
+    this.choices = [-1, 0, 1].map((lane) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 288;
+      canvas.height = 400;
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 4;
+      const group = new THREE.Group();
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2.16, 3), new THREE.MeshBasicMaterial({ map }));
+      sheet.position.y = 1.85;
+      group.add(sheet, box(2.4, 0.12, 0.12, frame, 0, 3.4, 0), box(0.1, 3.4, 0.1, frame, -1.15, 1.7, 0), box(0.1, 3.4, 0.1, frame, 1.15, 1.7, 0));
+      group.position.x = lane * LANE_W;
+      group.visible = false;
+      this.scene.add(group);
+      return { group, canvas, map };
+    });
+
+    const edge = std(BRAND.goldHex, 0.3, { metalness: 0.5 });
+    this.letterTiles = [...WORD].map((c) => {
+      const face = new THREE.MeshBasicMaterial({ map: createLetterTexture(c) });
+      const tile = box(1.25, 1.4, 0.24, [edge, edge, edge, edge, face, face]);
+      tile.visible = false;
+      this.scene.add(tile);
+      return tile;
+    });
+  }
+
+  setChoice(options) {
+    options.forEach(({ design, name }, i) => {
+      const { canvas, map } = this.choices[i];
+      const ctx = canvas.getContext('2d');
+      paintCarpet(ctx, 288, 340, design, null);
+      ctx.fillStyle = BRAND.navy;
+      ctx.fillRect(0, 340, 288, 60);
+      ctx.fillStyle = BRAND.ivory;
+      ctx.font = 'bold 34px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(name, 144, 371, 268);
+      map.needsUpdate = true;
+    });
+  }
+
+  // The hero flies the player's design; null puts the bought carpet back
+  setDesign(design) {
+    this.design = design && { ...design };
+    this._weaveHero();
+  }
+
+  _weaveHero() {
+    this.carpetTop.map.dispose();
+    if (!this.design) {
+      this.carpetTop.map = createHeroCarpetTexture(this.skin, this.logo);
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = 700;
+    canvas.height = 512;
+    paintCarpet(canvas.getContext('2d'), 700, 512, this.design, this.logo);
+    this.carpetTop.map = new THREE.CanvasTexture(canvas);
+    this.carpetTop.map.colorSpace = THREE.SRGBColorSpace;
+    this.carpetTop.map.anisotropy = 4;
+  }
+
+  _buildParticles() {
+    const geo = new THREE.OctahedronGeometry(0.12, 0);
+    this.particles = Array.from({ length: 90 }, () => {
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true }));
+      mesh.visible = false;
+      this.scene.add(mesh);
+      return { mesh, v: new THREE.Vector3(), life: 0, max: 1 };
+    });
+    this.cursor = 0;
+
+    this.streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+    this.streaks = Array.from({ length: 26 }, (_, i) => {
+      const m = box(0.045, 0.045, 5, this.streakMat);
+      const a = (i / 26) * Math.PI * 2;
+      m.position.set(Math.cos(a) * 5, 2.8 + Math.sin(a) * 3, -Math.random() * 50);
+      if (m.position.y < 0.3) m.position.y = 0.3;
+      this.scene.add(m);
+      return m;
+    });
+  }
+
+  burst(x, y, z, count, color, speed = 5) {
+    for (let i = 0; i < count; i++) {
+      const p = this.particles[this.cursor];
+      this.cursor = (this.cursor + 1) % this.particles.length;
+      p.mesh.position.set(x, y, z);
+      p.mesh.material.color.setHex(color);
+      p.mesh.visible = true;
+      p.v.set(Math.random() - 0.5, Math.random() * 0.9 - 0.1, Math.random() - 0.5).normalize();
+      p.v.multiplyScalar(speed * (0.5 + Math.random()));
+      p.life = p.max = 0.35 + Math.random() * 0.35;
+    }
+  }
+
+  setLogo(img) {
+    if (!img) return;
+    this.logo = img;
+    const swap = (mat, tex) => {
+      tex.repeat.copy(mat.map.repeat);
+      tex.offset.copy(mat.map.offset);
+      mat.map.dispose();
+      mat.map = tex;
+    };
+    swap(this.runnerMat, createRunnerTexture(img));
+    swap(this.bannerMat, createPrestigeBannerTexture(img));
+    swap(this.blimpMat, createBillboardTexture(img));
+    swap(this.archMat, createArchTexture(img));
+    swap(this.deliveryMat, createDeliveryTexture(img));
+    this.setSkin(this.skin);
+    if (this.rivalList) this.setRivals(this.rivalList);
+  }
+
+  setSkin(skin) {
+    this.skin = skin;
+    this._weaveHero();
+    this.carpetSide.color.set(skin.accent);
+    this.kurta.color.set(skin.accent);
+  }
+
+  project(x, y, z) {
+    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (0.5 - v.y * 0.5) * window.innerHeight };
+  }
+
+  resize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.portrait = w / h < 0.8;
+    this.baseFov = this.portrait ? 66 : 55;
+    this.camera.fov = this.baseFov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  // s: read-only view of the run, supplied by game.js
+  update(dt, s) {
+    this.time += dt;
+    const t = this.time;
+    const moved = s.moved;
+    this.runnerMat.map.offset.y = (this.runnerMat.map.offset.y + moved / RUNNER_TILE) % 1;
+    this.runnerMat.normalMap.offset.y = this.runnerMat.map.offset.y * 64;
+    this.streetMat.map.offset.y = (this.streetMat.map.offset.y + moved / 5) % 1;
+    this.streetMat.normalMap.offset.y = this.streetMat.map.offset.y;
+
+    for (const o of this.scenery) {
+      const u = o.userData;
+      u.z += moved;
+      if (u.z > 14) u.z -= u.span;
+      o.position.z = u.z;
+    }
+    this.blimp.position.set(Math.sin(t * 0.07) * 24, 25 + Math.sin(t * 0.5), -88);
+
+    // Blend towards the current zone's sky
+    const Z = ZONES[s.zone % ZONES.length];
+    const k = Math.min(1, dt * 0.9);
+    const u = this.skyMat.uniforms;
+    u.uTop.value.lerp(Z.top, k);
+    u.uMid.value.lerp(Z.mid, k);
+    u.uHorizon.value.lerp(Z.horizon, k);
+    u.uSun.value.lerp(Z.sun, k);
+    u.uTime.value = t;
+    if (s.zone !== this.zone) {
+      this.zone = s.zone;
+      this.reflectIn = 4;
+    }
+    if (this.reflectIn > 0 && (this.reflectIn -= dt) <= 0) this._refreshReflections();
+    this.scene.fog.color.copy(u.uHorizon.value);
+    this.sun.color.lerp(Z.sun, k);
+    // Haze: distant ranges pick up the colour of the sky
+    this.ranges.forEach((m, i) => {
+      m.material.color.set(0xffffff).lerp(u.uHorizon.value, 0.3).multiplyScalar(0.72);
+      m.material.emissive.copy(u.uMid.value).multiplyScalar(i ? 0.1 : 0.2);
+    });
+    this.starMat.opacity += (Z.stars - this.starMat.opacity) * k;
+
+    // Hero
+    this.hero.position.set(s.x, s.y + Math.sin(t * 4) * 0.05, 0);
+    this.heroBody.rotation.z = s.crashed ? this.heroBody.rotation.z + dt * 7 : -s.lean * 0.42;
+    this.heroBody.rotation.y = -s.lean * 0.25;
+    this.heroBody.rotation.x = s.crashed ? -0.5 : Math.max(-0.3, Math.min(0.35, s.vy * 0.025));
+    const squash = s.ducking ? 0.5 : 1;
+    this.rider.scale.y += (squash - this.rider.scale.y) * Math.min(1, dt * 22);
+    this.arms.forEach((a, i) => {
+      const side = i ? 1 : -1;
+      const lift = s.vy > 1 || s.turbo ? 2.3 : 0.9 + Math.sin(t * 5 + i) * 0.12;
+      a.rotation.z += (side * lift - a.rotation.z) * Math.min(1, dt * 12);
+    });
+    const pos = this.carpetGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const bx = this.carpetBase[i * 3];
+      const bz = this.carpetBase[i * 3 + 2];
+      const tail = (bz + 0.75) / 1.5;
+      pos.array[i * 3 + 1] =
+        this.carpetBase[i * 3 + 1] + Math.sin(bz * 3.4 - t * 13) * 0.075 * tail + Math.abs(bx) * Math.sin(t * 9) * 0.035;
+    }
+    pos.needsUpdate = true;
+    this.tassels.forEach((a, i) => (a.rotation.x = Math.sin(t * 15 + i) * 0.3 + s.vy * 0.03));
+
+    this.shadow.position.set(s.x, 0.06, 0);
+    this.shadow.scale.setScalar(Math.max(0.5, 1.15 - (s.y - HOVER_Y) * 0.2));
+    this.bubble.visible = s.shield || s.safe;
+    this.bubble.material.opacity = s.safe ? 0.14 + Math.sin(t * 22) * 0.1 : 0.24;
+    this.magnetRing.visible = s.magnet;
+    this.magnetRing.scale.setScalar(1 + Math.sin(t * 9) * 0.12);
+
+    this.rivals.forEach((r, i) => {
+      const b = s.rivals[i];
+      const z = b ? s.dist - b.dist : 0;
+      // Hidden once level with the camera, or beyond the haze
+      r.group.visible = !!b && z < 5 && z > -VIEW;
+      if (!r.group.visible) return;
+      r.group.position.set(b.x, b.y + Math.sin(t * 4 + i * 2) * 0.05, z);
+      r.body.rotation.set(b.out ? -0.5 : Math.max(-0.3, Math.min(0.35, b.vy * 0.025)), -b.lean * 0.25, b.out ? 2.6 : -b.lean * 0.42);
+      r.rider.scale.y += ((b.ducking ? 0.5 : 1) - r.rider.scale.y) * Math.min(1, dt * 22);
+    });
+
+    for (const o of s.obstacles) {
+      o.mesh.position.set(o.lane * LANE_W, 0, s.dist - o.s);
+      o.mesh.visible = true;
+    }
+
+    let n = 0;
+    const d = this.dummy;
+    for (const m of s.momos) {
+      if (n >= MAX_MOMOS) break;
+      d.position.set(m.x, m.y + Math.sin(t * 4 + m.s) * 0.06, m.z);
+      d.rotation.y = t * 2.6 + m.s * 0.15;
+      d.updateMatrix();
+      for (const mesh of this.momoMeshes) mesh.setMatrixAt(n, d.matrix);
+      n++;
+    }
+    for (const mesh of this.momoMeshes) {
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+
+    for (const c of this.choices) {
+      c.group.visible = !!s.choice;
+      if (s.choice) c.group.position.z = s.dist - s.choice.s;
+    }
+    this.letterTiles.forEach((tile, i) => {
+      tile.visible = s.letter?.index === i;
+      if (!tile.visible) return;
+      tile.position.set(s.letter.lane * LANE_W, 1.5 + Math.sin(t * 3) * 0.12, s.dist - s.letter.s);
+      tile.rotation.y = Math.sin(t * 2) * 0.45;
+    });
+
+    for (const g of Object.values(this.powerMeshes)) g.visible = false;
+    if (s.power) {
+      const g = this.powerMeshes[s.power.type];
+      g.visible = true;
+      g.position.set(s.power.lane * LANE_W, 1.35 + Math.sin(t * 3) * 0.12, s.dist - s.power.s);
+      g.rotation.y = Math.sin(t * 2.4) * 0.7;
+    }
+
+    if (s.turbo && !s.paused) this.burst(s.x + (Math.random() - 0.5) * 1.6, s.y, 0.9, 1, 0xff9f1c, 2.5);
+    for (const p of this.particles) {
+      if (p.life <= 0) continue;
+      p.life -= dt;
+      p.mesh.visible = p.life > 0;
+      p.v.y -= 9 * dt;
+      p.mesh.position.addScaledVector(p.v, dt);
+      p.mesh.position.z += moved * 0.5;
+      p.mesh.material.opacity = Math.max(0, p.life / p.max);
+    }
+
+    const rush = s.turbo ? 0.55 : Math.max(0, (s.speed - 24) / 40);
+    this.streakMat.opacity += (rush - this.streakMat.opacity) * Math.min(1, dt * 5);
+    for (const m of this.streaks) {
+      m.position.z += moved * 1.6;
+      if (m.position.z > 8) m.position.z -= 60;
+    }
+
+    // Camera follows loosely, widening with speed
+    const c = this.camera;
+    const fov = this.baseFov + (s.turbo ? 13 : Math.max(0, s.speed - 15) * 0.35);
+    c.fov += (fov - c.fov) * Math.min(1, dt * 4);
+    c.updateProjectionMatrix();
+    this.shake = Math.max(0, this.shake - dt * 1.6);
+    const j = this.shake * this.shake;
+    c.position.set(
+      s.x * 0.68 + (Math.random() - 0.5) * j,
+      (this.portrait ? 5.4 : 4.3) + (s.y - HOVER_Y) * 0.22 + (Math.random() - 0.5) * j,
+      this.portrait ? 9 : 7
+    );
+    // On the menu, look lower so the rider sits above the mission list
+    const drop = s.menu ? (this.portrait ? 7.5 : 5) : 0;
+    this.aim = (this.aim ?? drop) + (drop - (this.aim ?? drop)) * Math.min(1, dt * 4);
+    c.position.z += this.aim * 0.35;
+    c.lookAt(s.x * 0.8, (this.portrait ? 1.4 : 1.7) - this.aim, -9);
+    this.sky.position.copy(c.position);
+    this.renderer.render(this.scene, c);
+  }
+}
