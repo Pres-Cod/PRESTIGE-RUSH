@@ -67,6 +67,7 @@ b { font-variant-numeric: tabular-nums; }
 }
 .hud-score { font-size: 38px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .hud-sub { display: flex; gap: 14px; margin-top: 6px; font-size: 15px; font-weight: 600; }
+.hud-tries { margin-top: 6px; font-size: 15px; letter-spacing: 2px; }
 .combo { display: flex; align-items: center; gap: 9px; margin-top: 10px; }
 .mult { min-width: 34px; font-size: 20px; font-weight: 800; }
 .mult:not([data-level="1"]) { color: var(--gold); }

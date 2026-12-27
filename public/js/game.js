@@ -32,6 +32,7 @@ const COMBO_STEP = 12; // combo points per multiplier level
 const MAX_MULT = 6;
 const COMBO_HOLD = 3.5; // seconds before an idle combo drops a level
 const REVIVE_COST = 50;
+const TRIES = 3; // crashes allowed before the run ends
 
 const POWERS = {
   turbo: { icon: '☕', name: 'Chiya Turbo!', time: 5 },
@@ -198,7 +199,7 @@ class CarpetRush {
       grounded: true, duckLeft: 0, jumpBuffer: 0, safe: 0, stumble: 0,
       combo: 0, comboIdle: 0, coinStep: 0, countdown: 0,
       nextRow: 48, nextPower: 150, rows: 0, openLane: 0,
-      revived: false, counted: false, banked: 0, flown: 0, unlocked: [],
+      tries: TRIES, revived: false, counted: false, banked: 0, flown: 0, unlocked: [],
       rivals: [], result: null, prize: 0, won: false,
       design: plainDesign(getSkin(this.progress.skin)), chosen: 0, choice: null, nextChoice: 75,
       letter: null, nextLetter: 60, spelled: false, crashLeft: 0, overFor: 0,
@@ -216,7 +217,7 @@ class CarpetRush {
     this.tutorial = this.progress.runs === 0;
     this._show('hud');
     this._syncHud(true);
-    this._hint(this.tutorial ? 'Swipe or use ← → to change lanes' : 'Race Maya and Raju. Last one flying wins!', this.tutorial ? 3200 : 2200);
+    this._hint(this.tutorial ? 'Swipe or use ← → to change lanes' : `Race Maya and Raju. You have ${TRIES} tries!`, this.tutorial ? 3200 : 2200);
   }
 
   showMenu() {
@@ -310,6 +311,12 @@ class CarpetRush {
     this.progress.bank -= REVIVE_COST;
     saveProgress(this.progress);
     this.revived = true;
+    this.tries = 1;
+    this._respawn();
+  }
+
+  // Carry on from where the carpet crashed, with the road ahead cleared
+  _respawn() {
     this.obstacles = this.obstacles.filter((o) => {
       if (o.s - this.dist > 45) return true;
       this.world.releaseObstacle(o.type, o.mesh);
@@ -733,6 +740,7 @@ class CarpetRush {
     };
     set('hud-score', Math.floor(this.score).toLocaleString());
     set('hud-momos', String(this.runMomos));
+    set('hud-tries', '❤️'.repeat(this.tries));
     set('hud-dist', `${Math.floor(this.dist)} m`);
     set('hud-mult', `x${this.mult}`);
     if (force || this.lettersShown !== this.progress.letters) {
@@ -934,7 +942,13 @@ class CarpetRush {
       this.vy -= GRAVITY * dt;
       this.y = Math.max(0.35, this.y + this.vy * dt);
       this.crashLeft -= dt;
-      if (this.crashLeft <= 0) this._gameOver();
+      if (this.crashLeft <= 0) {
+        this.tries--;
+        if (this.tries > 0) {
+          this._respawn();
+          this._popup(this.tries === 1 ? 'Last try!' : `${this.tries} tries left`, 'pop-red');
+        } else this._gameOver();
+      }
     } else if (this.state === 'over') {
       this.overFor += dt;
     }
