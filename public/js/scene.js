@@ -11,6 +11,8 @@ import {
   createPrestigeBannerTexture,
   createRunnerTexture,
 } from './textures.js';
+import { hasPhoto, photoMaterial } from './photos.js';
+import { garment, taper, lump, personHead } from './people.js';
 import { paintCarpet, plainDesign } from './design.js';
 import {
   brickMaterial,
@@ -42,7 +44,10 @@ THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace(
   'if (projectionMatrix[2][3] != 0.0) mvPosition.y -= 0.0009 * mvPosition.z * mvPosition.z;\n gl_Position = projectionMatrix * mvPosition;'
 );
 
-const theme = (top, mid, horizon, sun, stars = 0) => ({
+// dusk: 0 for the daytime sky photo, 1 for the sunset one; grade: its colour and brightness
+const theme = (top, mid, horizon, sun, stars, dusk, ...grade) => ({
+  dusk,
+  grade: new THREE.Vector3(...grade),
   top: new THREE.Color(top),
   mid: new THREE.Color(mid),
   horizon: new THREE.Color(horizon),
@@ -56,23 +61,23 @@ export const ZONE_LENGTH = 350;
 export const ZONES = [
   {
     name: 'Kathmandu', nepali: 'काठमाडौं', fact: 'Temples, stupas and seven UNESCO monument zones', open: 0,
-    ...theme('#2f68a8', '#8db4d3', '#e9dcc8', '#fff0d6'),
+    ...theme('#2f68a8', '#8db4d3', '#e9dcc8', '#fff0d6', 0, 0, 1.5, 1.5, 1.5),
   },
   {
     name: 'Patan', nepali: 'पाटन', fact: 'The city of fine arts', open: 0,
-    ...theme('#3f5284', '#c98f74', '#f0bd86', '#ffc27d'),
+    ...theme('#3f5284', '#c98f74', '#f0bd86', '#ffc27d', 0, 1, 1.9, 1.45, 1.2),
   },
   {
     name: 'Lumbini', nepali: 'लुम्बिनी', fact: 'Birthplace of Lord Buddha', open: 0.7,
-    ...theme('#4a7fb0', '#a9c4cf', '#f3dcb4', '#ffe6b8'),
+    ...theme('#4a7fb0', '#a9c4cf', '#f3dcb4', '#ffe6b8', 0, 0, 1.75, 1.55, 1.3),
   },
   {
     name: 'Pokhara', nepali: 'पोखरा', fact: 'Phewa Lake, below the Annapurnas', open: 0.7, lake: true,
-    ...theme('#17203f', '#4a4a75', '#b67f86', '#c9b4e0', 0.8),
+    ...theme('#17203f', '#4a4a75', '#b67f86', '#c9b4e0', 0.8, 1, 0.42, 0.42, 0.72),
   },
   {
     name: 'Sagarmatha', nepali: 'सगरमाथा', fact: 'Everest, the top of the world', open: 0.9, pines: true,
-    ...theme('#2a68a3', '#86b2cf', '#efd3cd', '#fff1e6'),
+    ...theme('#2a68a3', '#86b2cf', '#efd3cd', '#fff1e6', 0, 0, 1.5, 1.55, 1.65),
   },
 ];
 
@@ -196,16 +201,34 @@ export class GameWorld {
     runner.position.set(0, 0.03, -65);
 
     this.streetMat = cobbleMaterial();
-    this.streetMat.map.repeat.set(16, 34);
-    this.streetMat.normalMap.repeat.set(16, 34);
+    this.streetMat.map.repeat.set(27, 57);
+    this.streetMat.normalMap.repeat.set(27, 57);
     const street = (this.street = new THREE.Mesh(new THREE.PlaneGeometry(80, 170, 1, 60), this.streetMat));
     street.rotation.x = -Math.PI / 2;
     street.position.z = -65;
     this.scene.add(runner, street);
 
+    // Soft shade where the buildings meet the pavement
+    const shade = document.createElement('canvas');
+    shade.width = 64;
+    shade.height = 4;
+    const ctx = shade.getContext('2d');
+    const fade = ctx.createLinearGradient(0, 0, 64, 0);
+    fade.addColorStop(0, 'rgba(16,14,20,0)');
+    fade.addColorStop(1, 'rgba(16,14,20,1)');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, 64, 4);
+    this.wallShade = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shade), transparent: true, opacity: 0.55, depthWrite: false });
+    for (const side of [-1, 1]) {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 170, 1, 60), this.wallShade);
+      strip.rotation.set(-Math.PI / 2, 0, side > 0 ? 0 : Math.PI);
+      strip.position.set(side * 8.3, 0.045, -65);
+      this.scene.add(strip);
+    }
+
     // Verges fade in where the city opens out, and Phewa Lake on the left in Pokhara
     this.grassMat = grassMaterial();
-    this.grassMat.map.repeat.set(9, 18);
+    this.grassMat.map.repeat.set(28, 56);
     this.verges = [-1, 1].map((side) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(84, 170, 1, 60), this.grassMat);
       m.rotation.x = -Math.PI / 2;
@@ -221,7 +244,7 @@ export class GameWorld {
 
   _buildStreet() {
     this.scenery = [];
-    const roofMat = brickMaterial('#6d4436');
+    const roofMat = hasPhoto('tilesN') ? photoMaterial('tiles', '#7d4433', 12, 2, 0.9) : brickMaterial('#6d4436');
     const woodMat = woodMaterial(0x5a3826);
     const goldMat = std(BRAND.goldHex, 0.35, { metalness: 0.4 });
     const oldBrick = brickMaterial('#8f4a35');
@@ -486,32 +509,54 @@ export class GameWorld {
 
     // Rider sits at the front so the woven logo stays visible from behind
     this.rider = new THREE.Group();
-    const skinTone = std(0xa86e48, 0.6);
-    this.kurta = std(this.skin.accent, 0.8);
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.34, 6, 16), this.kurta);
-    torso.position.y = 0.4;
-    torso.scale.z = 0.75;
-    const legs = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 10), std(0xcfc4ae, 0.95));
-    legs.scale.set(1.0, 0.34, 0.72);
-    legs.position.y = 0.14;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 20, 16), skinTone);
-    head.scale.set(0.92, 1.15, 1);
-    head.position.y = 0.92;
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.14, 10), skinTone);
-    neck.position.y = 0.76;
-    const vest = new THREE.Mesh(new THREE.CapsuleGeometry(0.215, 0.2, 6, 16), std(0x2a2d35, 0.9));
-    vest.scale.z = 0.78;
-    vest.position.y = 0.43;
-    const topi = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.125, 0.165, 0.19, 20),
-      std(0xffffff, 0.8, { map: createDhakaTexture() })
+    const skinTone = std(0xa06a45, 0.55);
+    this.kurta = std(this.skin.accent, 0.85);
+    const wool = std(0x2a2d35, 0.95);
+    const cotton = std(0xd8cdb6, 0.95);
+    const hair = std(0x14100e, 0.55);
+    const topiMat = std(0xffffff, 0.8, { map: createDhakaTexture() });
+    const figure = new THREE.Group();
+    figure.add(
+      garment([[0, 0.06], [0.26, 0.07], [0.25, 0.14], [0.19, 0.28], [0.18, 0.4], [0.2, 0.52], [0.19, 0.6], [0.13, 0.67], [0.075, 0.71], [0.07, 0.75]], this.kurta, 0.05),
+      garment([[0.2, 0.25], [0.205, 0.27], [0.198, 0.4], [0.218, 0.52], [0.212, 0.6], [0.15, 0.675], [0.095, 0.7]], wool, 0.03)
     );
-    topi.position.y = 1.06;
-    topi.rotation.z = -0.12;
-    this.rider.add(torso, vest, legs, neck, head, topi);
+    const face = personHead(skinTone, hair);
+    face.position.set(0, 0.905, 0);
+    face.rotation.y = Math.PI;
+    figure.add(face);
+    for (const s of [-1, 1]) {
+      figure.add(
+        // Sitting cross-legged
+        taper([s * 0.1, 0.12, 0], [s * 0.36, 0.11, -0.15], 0.105, 0.078, cotton),
+        lump(cotton, s * 0.36, 0.11, -0.15, 0.08),
+        taper([s * 0.36, 0.1, -0.15], [-s * 0.08, 0.07, -0.27], 0.075, 0.05, cotton),
+        lump(skinTone, -s * 0.13, 0.065, -0.28, 0.075, 0.035, 0.045),
+        taper([s * 0.03, 0.695, 0.01], [s * 0.17, 0.625, 0], 0.05, 0.064, wool),
+        lump(this.kurta, s * 0.185, 0.615, 0, 0.066)
+      );
+    }
+    // Dhaka topi: slightly taller at the front, with a creased crown
+    const topi = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.132, 0.15, 32, 4), topiMat);
+    const brim = topi.geometry.attributes.position;
+    for (let i = 0; i < brim.count; i++) if (brim.getY(i) > 0) brim.setY(i, brim.getY(i) - brim.getZ(i) * 0.35 - Math.max(0, 0.05 - Math.abs(brim.getX(i))) * 0.4);
+    topi.geometry.computeVertexNormals();
+    topi.position.set(0, 1.035, 0);
+    topi.rotation.z = -0.07;
+    figure.add(topi);
+    this.rider.add(...bake(figure).children.slice());
     this.arms = [-1, 1].map((side) => {
-      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.4, 4, 10), this.kurta);
-      arm.position.set(side * 0.32, 0.5, 0);
+      const arm = new THREE.Group();
+      const upper = new THREE.Group();
+      upper.add(
+        taper([0, 0, 0], [0, -0.25, 0.01], 0.064, 0.052, this.kurta),
+        lump(this.kurta, 0, -0.25, 0.01, 0.053),
+        taper([0, -0.25, 0.01], [-side * 0.03, -0.46, -0.09], 0.052, 0.046, this.kurta),
+        taper([-side * 0.03, -0.45, -0.086], [-side * 0.034, -0.5, -0.108], 0.032, 0.028, skinTone),
+        lump(skinTone, -side * 0.036, -0.545, -0.125, 0.036, 0.052, 0.022),
+        lump(skinTone, -side * 0.066, -0.53, -0.14, 0.012, 0.03, 0.012)
+      );
+      arm.add(...bake(upper).children.slice());
+      arm.position.set(side * 0.19, 0.615, 0);
       arm.rotation.z = side * 0.9;
       this.rider.add(arm);
       return arm;
@@ -844,7 +889,7 @@ export class GameWorld {
     const moved = s.moved;
     this.runnerMat.map.offset.y = (this.runnerMat.map.offset.y + moved / RUNNER_TILE) % 1;
     this.runnerMat.normalMap.offset.y = this.runnerMat.map.offset.y * 64;
-    this.streetMat.map.offset.y = (this.streetMat.map.offset.y + moved / 5) % 1;
+    this.streetMat.map.offset.y = (this.streetMat.map.offset.y + (moved * 57) / 170) % 1;
     this.streetMat.normalMap.offset.y = this.streetMat.map.offset.y;
 
     // A new run starts back in the first place, so redress the whole street
@@ -877,9 +922,10 @@ export class GameWorld {
     const fade = Math.min(1, dt * 1.6);
     this.grassMat.opacity += ((near.open ? 1 : 0) - this.grassMat.opacity) * fade;
     this.lakeMat.opacity += ((near.lake ? 0.94 : 0) - this.lakeMat.opacity) * fade;
+    this.wallShade.opacity = 0.55 - this.grassMat.opacity * 0.4;
     for (const m of this.verges) m.visible = this.grassMat.opacity > 0.01;
     this.lake.visible = this.lakeMat.opacity > 0.01;
-    this.grassMat.map.offset.y = (this.grassMat.map.offset.y + (moved * 18) / 170) % 2;
+    this.grassMat.map.offset.y = (this.grassMat.map.offset.y + (moved * 56) / 170) % 2;
     this.blimp.position.set(Math.sin(t * 0.07) * 24, 25 + Math.sin(t * 0.5), -88);
 
     // Blend towards the current zone's sky
@@ -890,6 +936,8 @@ export class GameWorld {
     u.uMid.value.lerp(Z.mid, k);
     u.uHorizon.value.lerp(Z.horizon, k);
     u.uSun.value.lerp(Z.sun, k);
+    u.uDusk.value += (Z.dusk - u.uDusk.value) * k;
+    u.uGrade.value.lerp(Z.grade, k);
     u.uTime.value = t;
     if (s.zone !== this.zone) {
       this.zone = s.zone;

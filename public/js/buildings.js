@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { brickMaterial, bricks, canvas, grey, houseMaterial, normalMap, shade, texture, weather, woodMaterial } from './art.js';
 import { bake, mat, mesh, windy } from './nepal.js';
+import { ageWall, hasPhoto, photoMaterial } from './photos.js';
 
 const W = 512;
 const H = 768;
@@ -12,8 +13,11 @@ const SHOPS = [['मम घर', '#b5352f'], ['चिया पसल', '#2f6b45
 
 // Draws colour and height together, then returns a finished wall material
 function facade(draw, roughness = 0.88) {
-  const [c, ctx] = canvas(W, H);
-  const [hc, hctx] = canvas(W, H);
+  // Drawn at double size so signs and window frames stay sharp up close
+  const [c, ctx] = canvas(W * 2, H * 2);
+  const [hc, hctx] = canvas(W * 2, H * 2);
+  ctx.scale(2, 2);
+  hctx.scale(2, 2);
   const rect = (x, y, w, h, colour, height) => {
     ctx.fillStyle = colour;
     ctx.fillRect(x, y, w, h);
@@ -21,7 +25,8 @@ function facade(draw, roughness = 0.88) {
     hctx.fillRect(x, y, w, h);
   };
   draw(ctx, hctx, rect);
-  weather(ctx, W, H, 0.08, 0.28);
+  if (hasPhoto('cracked')) ageWall(ctx, W, H);
+  else weather(ctx, W * 2, H * 2, 0.08, 0.28);
   return new THREE.MeshStandardMaterial({ map: texture(c), normalMap: normalMap(hc, 2.4), roughness });
 }
 
@@ -140,6 +145,7 @@ const any = (list) => list[Math.floor(Math.random() * list.length)];
 
 // Rows of overlapping clay tiles
 function tileMaterial(colour) {
+  if (hasPhoto('tilesN')) return photoMaterial('tiles', colour, 4, 2, 0.9);
   const [c, ctx] = canvas(256, 256);
   const [hc, hctx] = canvas(256, 256);
   for (let y = 0; y < 256; y += 16) {

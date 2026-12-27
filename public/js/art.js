@@ -1,6 +1,7 @@
 // Realistic surfaces and natural shapes, generated in code: textures with matching
 // normal maps, eroded mountains, pleated momos and a cloudy sky.
 import * as THREE from 'three';
+import { ageWall, coverWithPhoto, hasPhoto, photoMap, photoMaterial, skyPhoto } from './photos.js';
 
 const hash = (x, y) => {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
@@ -92,7 +93,16 @@ export const shade = (hex, f) => {
 };
 export const grey = (v) => `rgb(${v},${v},${v})`;
 
+// Fired clay is greyer than paint: pull brick colours towards dust
+const dusty = (colour) => `#${new THREE.Color(colour).lerp(new THREE.Color('#8c7f73'), 0.38).getHexString()}`;
+
 export function bricks(ctx, hctx, w, h, colour, bw, bh) {
+  if (hasPhoto('brick') && hasPhoto('stone')) {
+    const [name, tile] = bw > 50 ? ['stone', 300] : ['brick', 170];
+    coverWithPhoto(ctx, name, dusty(colour), tile, w, h);
+    coverWithPhoto(hctx, name, '#8c8c8c', tile, w, h, 0.8);
+    return;
+  }
   ctx.fillStyle = shade(colour, 0.5);
   ctx.fillRect(0, 0, w, h);
   hctx.fillStyle = grey(60);
@@ -113,8 +123,10 @@ export function bricks(ctx, hctx, w, h, colour, bw, bh) {
 export function houseMaterial(colour, seed = 0) {
   const w = 512;
   const h = 768;
-  const [c, ctx] = canvas(w, h);
-  const [hc, hctx] = canvas(w, h);
+  const [c, ctx] = canvas(w * 2, h * 2);
+  const [hc, hctx] = canvas(w * 2, h * 2);
+  ctx.scale(2, 2);
+  hctx.scale(2, 2);
   bricks(ctx, hctx, w, h, colour, 32, 13);
   const wood = '#3d2417';
 
@@ -184,11 +196,13 @@ export function houseMaterial(colour, seed = 0) {
     ctx.fillStyle = g;
     ctx.fillRect(x, y, 3 + hash(i, 1) * 9, 130);
   }
-  weather(ctx, w, h, 0.16, 0.45);
+  if (hasPhoto('cracked')) ageWall(ctx, w, h);
+  else weather(ctx, w * 2, h * 2, 0.16, 0.45);
   return new THREE.MeshStandardMaterial({ map: texture(c), normalMap: normalMap(hc, 3), roughness: 0.88 });
 }
 
 export function brickMaterial(colour) {
+  if (hasPhoto('brickN')) return photoMaterial('brick', dusty(colour), 2.4, 3, 0.92);
   const [c, ctx] = canvas(256, 256);
   const [hc, hctx] = canvas(256, 256);
   bricks(ctx, hctx, 256, 260, colour, 32, 13);
@@ -201,6 +215,7 @@ export function brickMaterial(colour) {
 
 // Worn stone setts
 export function cobbleMaterial() {
+  if (hasPhoto('cobbleN')) return photoMaterial('cobble', '#8f877d', 1, 1, 0.82, 1.3);
   const s = 512;
   const [c, ctx] = canvas(s, s);
   const [hc, hctx] = canvas(s, s);
@@ -259,6 +274,7 @@ export function carpetMaterial(map, rx = 10, ry = 8) {
 }
 
 export function woodMaterial(colour) {
+  if (hasPhoto('woodN')) return photoMaterial('wood', `#${new THREE.Color(colour).getHexString()}`, 1, 1, 0.75);
   const [c, ctx] = canvas(256, 256);
   const [hc, hctx] = canvas(256, 256);
   const img = ctx.createImageData(256, 256);
@@ -307,10 +323,13 @@ export function mountainRange(width, depth, height, seed, snowLine) {
     col.toArray(colours, i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-  return new THREE.Mesh(
-    geo,
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, envMapIntensity: 0.4 })
-  );
+  const face = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, envMapIntensity: 0.4 });
+  if (hasPhoto('rockN')) {
+    face.map = photoMap('rock', '#e6e6e6', width / 34, depth / 26, true, 0.75);
+    face.normalMap = photoMap('rockN', '', width / 34, depth / 26, false);
+    face.normalScale.set(1.4, 1.4);
+  }
+  return new THREE.Mesh(geo, face);
 }
 
 // Steamed momo: a plump, soft parcel whose pleats spiral into a small twisted knot
@@ -365,6 +384,11 @@ export function skyMaterial(zone) {
       uSun: { value: zone.sun.clone() },
       uSunDir: { value: new THREE.Vector3(0.38, 0.3, -0.87).normalize() },
       uTime: { value: 0 },
+      uDay: { value: hasPhoto('daySky') ? skyPhoto('daySky') : null },
+      uDuskSky: { value: hasPhoto('duskSky') ? skyPhoto('duskSky') : null },
+      uPhoto: { value: hasPhoto('daySky') && hasPhoto('duskSky') ? 1 : 0 },
+      uDusk: { value: zone.dusk },
+      uGrade: { value: zone.grade.clone() },
     },
     vertexShader: `
       varying vec3 vDir;
@@ -374,7 +398,9 @@ export function skyMaterial(zone) {
       }`,
     fragmentShader: `
       uniform vec3 uTop, uMid, uHorizon, uSun, uSunDir;
-      uniform float uTime;
+      uniform float uTime, uPhoto, uDusk;
+      uniform sampler2D uDay, uDuskSky;
+      uniform vec3 uGrade;
       varying vec3 vDir;
       float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float noise(vec2 p) {
@@ -393,7 +419,14 @@ export function skyMaterial(zone) {
         col = mix(col, uTop, smoothstep(0.12, 0.6, d.y));
         float sun = max(0.0, dot(d, uSunDir));
         col += uSun * (pow(sun, 700.0) * 3.0 + pow(sun, 28.0) * 0.28 + pow(sun, 5.0) * 0.1);
-        if (d.y > 0.02) {
+        if (uPhoto > 0.5) {
+          // Real sky, turned so its sun sits where the light comes from
+          float turn = atan(d.x, -d.z) / 6.28318 + uTime * 0.0002;
+          float up = clamp(asin(clamp(d.y, 0.0, 1.0)) / 1.5708, 0.004, 0.996);
+          vec3 real = mix(texture2D(uDay, vec2(turn + 0.54, up)).rgb, texture2D(uDuskSky, vec2(turn + 0.522, up)).rgb, uDusk) * uGrade;
+          col = mix(real, uHorizon, smoothstep(0.2, -0.02, d.y) * 0.6);
+          col += uSun * pow(sun, 60.0) * 0.12;
+        } else if (d.y > 0.02) {
           vec2 uv = d.xz / (d.y + 0.16) * 1.15 + uTime * 0.006;
           float n = fbm(uv);
           float cover = smoothstep(0.5, 0.78, n) * smoothstep(0.02, 0.2, d.y);

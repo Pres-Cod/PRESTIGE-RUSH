@@ -1,4 +1,6 @@
 // Scenery that makes the route feel like Nepal: stupas, trees, people, wires and signs.
+import { hasPhoto, photoMap } from './photos.js';
+import { garment, taper, lump, personHead } from './people.js';
 import * as THREE from 'three';
 import { noise } from './art.js';
 import { createDhakaTexture } from './textures.js';
@@ -73,69 +75,174 @@ export function bake(group) {
   return group;
 }
 
-// Lumpy foliage: darker underneath, lighter on top, with optional blossom
-function canopy(low, high, blossom) {
-  const geo = new THREE.IcosahedronGeometry(1, 5);
-  const p = geo.attributes.position;
-  const colours = new Float32Array(p.count * 3);
-  const a = new THREE.Color(low);
-  const b = new THREE.Color(high);
-  const flower = new THREE.Color(blossom || high);
-  const c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-    const lump = noise(x * 2.4 + 9, y * 2.4 + z * 2.1 + 9);
-    const leaf = noise(x * 11 + 40, y * 11 + z * 9 + 40);
-    const r = 0.72 + lump * 0.42 + leaf * 0.16;
-    p.setXYZ(i, x * r, y * r * 0.82, z * r);
-    c.copy(a).lerp(b, Math.min(1, Math.max(0, y * 0.45 + 0.35 + (leaf - 0.5) * 0.9)));
-    if (blossom && leaf > 0.69) c.lerp(flower, 0.8);
-    c.toArray(colours, i * 3);
+// Trees are built from leaf-covered cards: small twigs drawn once and scattered over the crown
+function twigTexture(pine) {
+  const map = paint(256, 256, (ctx) => {
+    ctx.translate(128, 0);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#6b5a48';
+    ctx.lineWidth = pine ? 7 : 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 256);
+    ctx.lineTo(0, 14);
+    ctx.stroke();
+    if (pine) {
+      // Side shoots carrying dense needles, shorter towards the tip
+      for (let y = 246; y > 10; y -= 11) {
+        const reach = 24 + 88 * Math.min(1, y / 190);
+        for (const s of [-1, 1]) {
+          const ex = s * reach * (0.8 + Math.random() * 0.25);
+          const ey = y - reach * 0.55;
+          for (let k = 0; k <= 1; k += 0.045) {
+            const v = 120 + Math.random() * 135;
+            ctx.strokeStyle = `rgb(${v * 0.86},${v},${v * 0.84})`;
+            ctx.lineWidth = 2.6;
+            for (const lean of [-1, 1]) {
+              ctx.beginPath();
+              ctx.moveTo(ex * k, y + (ey - y) * k);
+              ctx.lineTo(ex * k + s * 9 + lean * 5, y + (ey - y) * k - 8 + lean * 7);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+    } else {
+      for (let i = 0; i < 95; i++) {
+        const v = 120 + Math.random() * 135;
+        ctx.save();
+        const r = Math.sqrt(Math.random()) * 104;
+        const a = Math.random() * Math.PI * 2;
+        ctx.translate(Math.cos(a) * r, 128 + Math.sin(a) * r);
+        ctx.rotate(Math.random() * Math.PI * 2);
+        ctx.fillStyle = `rgb(${v * 0.92},${v},${v * 0.8})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -17);
+        ctx.quadraticCurveTo(12, -2, 0, 17);
+        ctx.quadraticCurveTo(-12, -2, 0, -17);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(60,70,40,0.5)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  });
+  return map;
+}
+
+function grassTuftTexture() {
+  return paint(128, 128, (ctx) => {
+    for (let i = 0; i < 46; i++) {
+      const x = 20 + Math.random() * 88;
+      const v = 120 + Math.random() * 135;
+      ctx.strokeStyle = `rgb(${v * 0.95},${v},${v * 0.72})`;
+      ctx.lineWidth = 2 + Math.random() * 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x, 128);
+      ctx.quadraticCurveTo(x, 70, x + (Math.random() - 0.5) * 60, 8 + Math.random() * 60);
+      ctx.stroke();
+    }
+  });
+}
+
+// cards: [centre, right edge, up edge, outward normal, colour]
+function cardGeometry(cards) {
+  const position = [];
+  const normal = [];
+  const uv = [];
+  const color = [];
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (const [c, r, u, n, col] of cards) {
+    // Both faces share the outward normal, so the crown is lit as one soft volume
+    for (const order of [[0, 1, 2, 0, 2, 3], [0, 2, 1, 0, 3, 2]]) {
+      for (const i of order) {
+        const [a, b] = corners[i];
+        position.push(c.x + r.x * a + u.x * b, c.y + r.y * a + u.y * b, c.z + r.z * a + u.z * b);
+        normal.push(n.x, n.y, n.z);
+        uv.push(a * 0.5 + 0.5, b * 0.5 + 0.5);
+        color.push(col.r, col.g, col.b);
+      }
+    }
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-  geo.computeVertexNormals();
+  const geo = new THREE.BufferGeometry();
+  for (const [name, list, size] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['color', color, 3]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
   return geo;
+}
+
+const anyWay = () => new THREE.Vector3().randomDirection();
+
+function crownGeometry(dark, light, blossom) {
+  const a = new THREE.Color(dark);
+  const b = new THREE.Color(light);
+  const cards = [];
+  for (let i = 0; i < 85; i++) {
+    const out = anyWay();
+    const depth = 0.5 + Math.random() * 0.5;
+    const c = out.clone().multiplyScalar(depth);
+    c.y *= 0.8;
+    const right = anyWay().cross(out).normalize();
+    const up = right.clone().cross(anyWay()).normalize();
+    const size = 0.3 + Math.random() * 0.16;
+    // Inner and lower leaves sit in shade
+    const lit = Math.max(0, Math.min(1, (depth - 0.5) * 1.1 + out.y * 0.35 + 0.15 + (Math.random() - 0.5) * 0.3));
+    const col = a.clone().lerp(b, lit);
+    if (blossom && depth > 0.72 && Math.random() < 0.42) col.set(blossom);
+    cards.push([c, right.multiplyScalar(size), up.multiplyScalar(size), out.clone().add(new THREE.Vector3(0, 0.45, 0)).normalize(), col]);
+  }
+  return cardGeometry(cards);
 }
 
 function pineGeometry() {
-  const geo = new THREE.ConeGeometry(1, 2, 14, 5);
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const k = 0.78 + noise(p.getX(i) * 6 + 20, p.getZ(i) * 6 + p.getY(i) * 5 + 20) * 0.45;
-    p.setX(i, p.getX(i) * k);
-    p.setZ(i, p.getZ(i) * k);
+  const cards = [];
+  const tiers = 13;
+  for (let t = 0; t < tiers; t++) {
+    const k = t / (tiers - 1);
+    const reach = 1.95 * (1 - k) ** 0.85 + 0.28;
+    const count = Math.round(9 - k * 4);
+    for (let i = 0; i < count; i++) {
+      const turn = ((i + (t % 2) * 0.5 + Math.random() * 0.4) / count) * Math.PI * 2;
+      const long = reach * (0.8 + Math.random() * 0.3);
+      const droop = -0.38 + k * 0.7 + (Math.random() - 0.5) * 0.2;
+      const along = new THREE.Vector3(Math.cos(turn) * Math.cos(droop), Math.sin(droop), Math.sin(turn) * Math.cos(droop));
+      const side = new THREE.Vector3(-Math.sin(turn), (Math.random() - 0.5) * 0.7, Math.cos(turn)).normalize();
+      const col = new THREE.Color(0x2a4530).lerp(new THREE.Color(0x769a66), 0.2 + k * 0.4 + Math.random() * 0.35);
+      cards.push([along.clone().multiplyScalar(long / 2).add(new THREE.Vector3(0, 1.3 + k * 5, 0)), side.multiplyScalar(long * 0.42), along.clone().multiplyScalar(long / 2), new THREE.Vector3(along.x, 0.75, along.z).normalize(), col]);
+    }
   }
-  geo.computeVertexNormals();
-  return geo;
+  return cardGeometry(cards);
 }
 
 export function makeNature() {
-  const bark = mat(0x4b382b, 0.95);
-  const leaves = windy(mat(0xffffff, 0.95, { vertexColors: true }), 'tree', 0.12);
-  const broad = canopy(0x1c3317, 0x5f7f35);
-  const rhododendron = canopy(0x1b3018, 0x4c6b30, 0xc22a3c); // lali gurans, the national flower
-  const needles = windy(mat(0x2c4a35, 0.95), 'tree', 0.07);
-  const pine = pineGeometry();
-  const trunk = new THREE.CylinderGeometry(0.14, 0.26, 1, 8);
+  const bark = hasPhoto('bark') ? mat(0xffffff, 0.95, { map: photoMap('bark', '#6b5443', 1, 2) }) : mat(0x4b382b, 0.95);
+  const foliage = (pine, sway) => windy(mat(0xffffff, 0.8, { vertexColors: true, map: twigTexture(pine), alphaTest: 0.4, alphaToCoverage: true }), 'tree', sway);
+  const leaves = foliage(false, 0.12);
+  const needles = foliage(true, 0.07);
+  const broad = [0, 1].map(() => crownGeometry(0x33521f, 0xa3c25c));
+  const rhododendron = [0, 1].map(() => crownGeometry(0x2f4f24, 0x86a850, 0xe03a50)); // lali gurans, the national flower
+  const pine = [0, 1, 2].map(pineGeometry);
+  const trunk = new THREE.CylinderGeometry(0.1, 0.24, 1, 10);
+  const blades = mat(0xffffff, 0.9, { vertexColors: true, map: grassTuftTexture(), alphaTest: 0.35, alphaToCoverage: true });
+  const tufts = [0, 1, 2].map(() => cardGeometry([0, 1, 2].map((k) => {
+    const a = (k / 3) * Math.PI + Math.random() * 0.4;
+    return [new THREE.Vector3(0, 0.2, 0), new THREE.Vector3(Math.cos(a) * 0.32, 0, Math.sin(a) * 0.32), new THREE.Vector3(0, 0.21, 0), new THREE.Vector3(0, 1, 0), new THREE.Color(0x8fa455).multiplyScalar(0.75 + Math.random() * 0.4)];
+  })));
 
   const tree = (kind, x, z, s) => {
     const g = new THREE.Group();
-    const stem = mesh(trunk, bark, 0, 1.2, 0);
-    stem.scale.y = 2.6;
+    const stem = mesh(trunk, bark, 0, kind === 'pine' ? 2.9 : 1.5, 0);
+    stem.scale.y = kind === 'pine' ? 5.8 : 3;
     g.add(stem);
-    if (kind === 'pine') {
-      for (const [y, w, h] of [[2.6, 1.6, 1.3], [4, 1.25, 1.2], [5.3, 0.85, 1.1]]) {
-        const layer = mesh(pine, needles, 0, y, 0);
-        layer.scale.set(w, h, w);
-        g.add(layer);
-      }
-    } else {
-      const geo = kind === 'flower' ? rhododendron : broad;
-      for (const [bx, by, bz, r] of [[0, 3.8, 0, 1.75], [0.95, 3.1, 0.5, 1.2], [-0.9, 3.2, -0.4, 1.25]]) {
-        const blob = mesh(geo, leaves, bx, by, bz);
+    const pickOf = (list) => list[Math.abs(Math.round(x * 7 + z * 3)) % list.length];
+    if (kind === 'pine') g.add(mesh(pickOf(pine), needles));
+    else {
+      for (const [bx, by, bz, r] of [[0, 4, 0, 1.85], [1.05, 3.2, 0.5, 1.35], [-1, 3.3, -0.4, 1.4], [0.1, 3.1, -1, 1.2]]) {
+        const limb = mesh(trunk, bark, bx * 0.5, 2.3, bz * 0.5);
+        limb.scale.set(0.45, 1.7, 0.45);
+        limb.rotation.set(bz * 0.5, 0, -bx * 0.55);
+        const blob = mesh(pickOf(kind === 'flower' ? rhododendron : broad), leaves, bx, by, bz);
         blob.scale.setScalar(r);
         blob.rotation.y = bx * 3 + z;
-        g.add(blob);
+        g.add(limb, blob);
       }
     }
     g.position.set(x, 0, z);
@@ -153,6 +260,13 @@ export function makeNature() {
     } else {
       g.add(tree(seed % 2 ? 'flower' : 'broad', (r(1) - 0.5) * 4, -2.3, 0.85 + r(2) * 0.4));
       g.add(tree(seed % 3 ? 'broad' : 'flower', (r(3) - 0.5) * 6, 2.4, 0.7 + r(4) * 0.4));
+    }
+    // Tufts of grass, thicker near the trunks
+    for (let k = 0; k < 26; k++) {
+      const tuft = mesh(tufts[k % 3], blades, (Math.random() - 0.5) * 9, 0, (Math.random() - 0.5) * 9.4);
+      tuft.scale.setScalar(0.6 + Math.random() * 0.8);
+      tuft.rotation.y = Math.random() * 6;
+      g.add(tuft);
     }
     return bake(g);
   };
@@ -260,47 +374,44 @@ export function makeCouple() {
   const shoe = mat(0x2a211c, 0.7);
   const map = createDhakaTexture();
   const dhaka = mat(0xffffff, 0.85, { map });
-  const eye = mat(0x15110f, 0.3);
 
   const person = (woman) => {
     const g = new THREE.Group();
     const top = woman ? dhaka : shirt;
     if (woman) {
-      g.add(mesh(new THREE.CylinderGeometry(0.2, 0.29, 0.88, 18), dhaka, 0, 0.5, 0));
-      g.add(mesh(new THREE.CylinderGeometry(0.205, 0.215, 0.2, 18), patuka, 0, 0.98, 0));
+      g.add(
+        garment([[0.27, 0.07], [0.262, 0.1], [0.24, 0.45], [0.205, 0.78], [0.165, 0.98]], dhaka, 0.07, 0.85),
+        garment([[0.175, 0.9], [0.18, 0.92], [0.172, 1.06], [0.165, 1.08]], patuka, 0.03, 0.78),
+        garment([[0.16, 1.02], [0.165, 1.1], [0.185, 1.27], [0.178, 1.36], [0.115, 1.44], [0.06, 1.48]], dhaka, 0.02)
+      );
     } else {
-      for (const x of [-0.1, 0.1]) g.add(mesh(new THREE.CapsuleGeometry(0.085, 0.72, 4, 10), shirt, x, 0.5, 0));
+      for (const s of [-1, 1]) g.add(taper([s * 0.075, 0.92, 0], [s * 0.095, 0.5, 0.01], 0.1, 0.082, shirt), taper([s * 0.095, 0.52, 0.01], [s * 0.1, 0.09, 0], 0.082, 0.052, shirt));
+      g.add(
+        garment([[0.205, 0.76], [0.2, 0.8], [0.172, 0.97], [0.16, 1.05]], shirt, 0.06, 0.74),
+        garment([[0.182, 0.94], [0.185, 0.97], [0.185, 1.1], [0.212, 1.29], [0.202, 1.38], [0.13, 1.46], [0.075, 1.49]], vest, 0.025)
+      );
     }
-    for (const x of [-0.1, 0.1]) {
-      const s = mesh(new THREE.SphereGeometry(0.09, 10, 8), shoe, x, 0.05, 0.05);
-      s.scale.set(0.8, 0.6, 1.5);
-      g.add(s);
-    }
-    const torso = mesh(new THREE.CapsuleGeometry(0.19, 0.32, 6, 16), woman ? dhaka : vest, 0, 1.2, 0);
-    torso.scale.z = 0.72;
-    g.add(torso, mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.14, 10), skin, 0, 1.52, 0));
-    const head = mesh(new THREE.SphereGeometry(0.145, 20, 16), skin, 0, 1.7, 0);
-    head.scale.set(0.9, 1.15, 0.98);
+    for (const s of [-1, 1]) g.add(lump(shoe, s * 0.1, 0.045, 0.05, 0.05, 0.045, 0.125), taper([s * 0.03, 1.455, -0.01], [s * (woman ? 0.165 : 0.185), 1.375, 0], 0.045, 0.058, woman ? dhaka : vest), lump(top, s * (woman ? 0.175 : 0.2), 1.365, 0, 0.06));
+    const head = personHead(skin, hair, woman ? 'long' : 'short');
+    head.position.y = 1.65;
     g.add(head);
-    for (const x of [-0.05, 0.05]) g.add(mesh(new THREE.SphereGeometry(0.016, 8, 6), eye, x, 1.72, 0.132));
-    if (woman) {
-      const h = mesh(new THREE.SphereGeometry(0.165, 18, 14), hair, 0, 1.74, -0.035);
-      const fall = mesh(new THREE.CapsuleGeometry(0.1, 0.24, 4, 10), hair, 0, 1.52, -0.12);
-      g.add(h, fall, mesh(new THREE.SphereGeometry(0.012, 6, 6), patuka, 0, 1.76, 0.14));
-    } else {
-      const topi = mesh(new THREE.CylinderGeometry(0.115, 0.15, 0.17, 18), dhaka, 0, 1.87, 0);
-      topi.rotation.z = -0.1;
-      g.add(topi, mesh(new THREE.SphereGeometry(0.15, 16, 10, 0, Math.PI * 2, 0, 1.4), hair, 0, 1.71, -0.02));
+    if (woman) g.add(lump(patuka, 0, 1.692, 0.119, 0.008));
+    else {
+      const topi = mesh(new THREE.CylinderGeometry(0.095, 0.128, 0.14, 24), dhaka, 0, 1.765, -0.01);
+      topi.rotation.z = -0.08;
+      g.add(topi);
     }
-    // Upper arms out, forearms in to joined palms
+    // Upper arms down, forearms up to joined palms
     for (const s of [-1, 1]) {
-      const upper = mesh(new THREE.CapsuleGeometry(0.052, 0.24, 4, 8), top, s * 0.235, 1.2, 0.04);
-      upper.rotation.z = s * 0.22;
-      const fore = mesh(new THREE.CapsuleGeometry(0.045, 0.22, 4, 8), top, s * 0.14, 1.13, 0.17);
-      fore.rotation.set(0.9, 0, s * 0.95);
-      const palm = mesh(new THREE.CapsuleGeometry(0.026, 0.11, 4, 8), skin, s * 0.02, 1.28, 0.25);
-      palm.rotation.x = 0.15;
-      g.add(upper, fore, palm);
+      const shoulder = woman ? 0.18 : 0.2;
+      g.add(
+        taper([s * shoulder, 1.365, 0], [s * 0.255, 1.12, 0.03], 0.058, 0.048, top),
+        lump(top, s * 0.255, 1.12, 0.03, 0.049),
+        taper([s * 0.255, 1.12, 0.03], [s * 0.045, 1.2, 0.2], 0.048, 0.036, top),
+        taper([s * 0.05, 1.2, 0.197], [s * 0.018, 1.23, 0.222], 0.027, 0.024, skin),
+        lump(skin, s * 0.015, 1.285, 0.235, 0.012, 0.055, 0.032),
+        lump(skin, s * 0.012, 1.345, 0.238, 0.01, 0.045, 0.024)
+      );
     }
     return g;
   };
@@ -335,6 +446,7 @@ export function makeWires(side) {
 }
 
 export function grassMaterial() {
+  if (hasPhoto('grass')) return mat(0xffffff, 1, { map: photoMap('grass', '#6f7f43', 1, 1), transparent: true, opacity: 0 });
   const map = paint(512, 512, (ctx) => {
     const img = ctx.createImageData(512, 512);
     for (let y = 0; y < 512; y++) {

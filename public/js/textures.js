@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { coverWithPhoto, hasPhoto } from './photos.js';
 
 // Exact brand palette extracted from uploaded Prestige Flooring logo
 export const BRAND = {
@@ -410,7 +411,15 @@ export function createRunnerTexture() {
   // Clear lane lines
   ctx.fillStyle = BRAND.ivory;
   for (const x of [363, 651]) ctx.fillRect(x, 0, 10, h);
-  addFabricGrain(ctx, w, h, 0.035, 6);
+  if (hasPhoto('cracked')) {
+    // Footfall and dust
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.globalAlpha = 0.45;
+    coverWithPhoto(ctx, 'plaster', '#7a7873', 512, w, h, 3);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  addFabricGrain(ctx, w, h, 0.05, 4);
   return finish(c, true);
 }
 

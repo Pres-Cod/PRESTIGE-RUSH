@@ -1,3 +1,4 @@
+import { loadPhotos } from './photos.js';
 import { SoundFX } from './audio.js';
 import {
   ACHIEVEMENTS,
@@ -1066,5 +1067,6 @@ class CarpetRush {
   }
 }
 
+await loadPhotos();
 new CarpetRush();
 window.gameReady();

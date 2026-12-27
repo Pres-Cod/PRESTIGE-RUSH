@@ -1,6 +1,7 @@
 // Things and people along the pavement: parked motorbikes, stalls, prayer wheels and walkers.
 import * as THREE from 'three';
 import { bake, mat, mesh, paint } from './nepal.js';
+import { garment, taper, lump, personHand, personHead } from './people.js';
 import { createDhakaTexture } from './textures.js';
 
 const part = (w, h, d, material, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
@@ -100,6 +101,11 @@ export function makeRoadside() {
 }
 
 // Someone out walking: legs and arms swing, clothes differ from person to person
+const handAt = (skin, x) => {
+  const h = personHand(skin, Math.sign(x));
+  h.position.y = -0.215;
+  return h;
+};
 export function makeWalkers(count) {
   const skins = [0xb07a52, 0x9a6540, 0xc08d66].map((c) => mat(c, 0.6));
   const hair = mat(0x17110f, 0.7);
@@ -121,18 +127,23 @@ export function makeWalkers(count) {
     const woman = i % 2 === 1;
     const lower = woman ? colours[(i * 5 + 2) % 8] : colours[i % 4 ? 7 : 4];
     const core = new THREE.Group();
-    const torso = mesh(new THREE.CapsuleGeometry(0.18, 0.36, 6, 14), top, 0, 1.2, 0);
-    torso.scale.z = 0.7;
-    const head = globe(0.14, skin, 0, 1.68, 0);
-    head.scale.set(0.9, 1.16, 1);
-    core.add(torso, post(0.06, 0.14, skin, 0, 1.5, 0), head);
+    const head = personHead(skin, hair, woman ? (i % 4 === 1 ? 'bun' : 'long') : 'short');
+    head.position.y = 1.645;
+    core.add(head, garment([[0.17, 0.92], [0.178, 0.95], [0.165, 1.08], [woman ? 0.182 : 0.205, 1.28], [woman ? 0.172 : 0.195, 1.37], [0.12, 1.45], [0.065, 1.49]], top, 0.035));
+    for (const s of [-1, 1]) core.add(taper([s * 0.03, 1.455, -0.01], [s * 0.185, 1.375, 0], 0.05, 0.062, top), lump(top, s * 0.19, 1.37, 0, 0.063, 0.062, 0.064));
     if (woman) {
-      core.add(mesh(new THREE.CylinderGeometry(0.19, 0.27, 0.6, 16), lower, 0, 0.74, 0), globe(0.155, hair, 0, 1.72, -0.035), globe(0.075, hair, 0, 1.62, -0.17));
-      if (i % 4 === 1) core.add(mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.3, 16), stripes, 0, 0.98, 0)); // patuka
+      core.add(garment([[0.27, 0.44], [0.262, 0.47], [0.215, 0.78], [0.17, 1]], i % 4 === 1 ? lower : top, 0.07, 0.85));
+      if (i % 4 === 1) core.add(garment([[0.18, 0.9], [0.185, 0.92], [0.175, 1.08], [0.168, 1.1]], stripes, 0.03, 0.78)); // patuka
     } else {
-      core.add(globe(0.148, hair, 0, 1.71, -0.025), mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.2, 14), lower, 0, 0.92, 0));
-      if (i % 4 === 0) core.add(mesh(new THREE.CylinderGeometry(0.115, 0.15, 0.16, 16), dhaka, 0, 1.86, 0));
-      else core.add(part(0.34, 0.52, 0.22, pack, 0, 1.25, -0.24)); // trekker's rucksack
+      core.add(garment([[0.13, 0.8], [0.17, 0.84], [0.172, 0.96]], lower, 0.02, 0.74));
+      if (i % 4 === 0) core.add(mesh(new THREE.CylinderGeometry(0.095, 0.128, 0.14, 24), dhaka, 0, 1.76, -0.01));
+      else {
+        // Trekker's rucksack with a rolled mat on top
+        core.add(lump(pack, 0, 1.2, -0.23, 0.17, 0.27, 0.13), lump(pack, 0, 1.08, -0.33, 0.11, 0.12, 0.06));
+        const bed = mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.4, 14), stripes, 0, 1.49, -0.22);
+        bed.rotation.z = Math.PI / 2;
+        core.add(bed);
+      }
     }
     const swing = (x, y, ...bits) => {
       const g = new THREE.Group();
@@ -141,15 +152,15 @@ export function makeWalkers(count) {
       g.position.set(x, y, 0);
       return g;
     };
-    const legs = [-0.09, 0.09].map((x) => swing(x, 0.88, mesh(new THREE.CapsuleGeometry(0.078, 0.3, 4, 10), lower, 0, -0.2, 0)));
+    const legs = [-0.09, 0.09].map((x) => swing(x, 0.88, taper([0, 0.02, 0], [0, -0.42, 0], 0.096, 0.07, lower), lump(lower, 0, -0.42, 0, 0.07)));
     const shins = legs.map((leg) => {
-      const shin = swing(0, -0.42, mesh(new THREE.CapsuleGeometry(0.066, 0.3, 4, 10), lower, 0, -0.2, 0), part(0.11, 0.08, 0.24, shoe, 0, -0.42, 0.05));
+      const shin = swing(0, -0.42, taper([0, 0, 0], [0, -0.4, 0], 0.07, 0.048, lower), lump(shoe, 0, -0.42, 0.045, 0.047, 0.042, 0.125));
       leg.add(shin);
       return shin;
     });
-    const arms = [-0.245, 0.245].map((x) => swing(x, 1.4, mesh(new THREE.CapsuleGeometry(0.05, 0.2, 4, 8), top, 0, -0.14, 0)));
+    const arms = [-0.205, 0.205].map((x) => swing(x, 1.36, taper([0, 0, 0], [0, -0.28, 0], 0.058, 0.047, top), lump(top, 0, -0.28, 0, 0.047)));
     const forearms = arms.map((arm) => {
-      const fore = swing(0, -0.28, mesh(new THREE.CapsuleGeometry(0.043, 0.2, 4, 8), top, 0, -0.13, 0), globe(0.05, skin, 0, -0.29, 0));
+      const fore = swing(0, -0.28, taper([0, 0, 0], [0, -0.23, 0], 0.047, 0.036, top), handAt(skin, arm.position.x));
       arm.add(fore);
       return fore;
     });
@@ -167,7 +178,7 @@ export function makeWalkers(count) {
         leg.rotation.x = Math.sin(p) * 0.46 - 0.04;
         shins[k].rotation.x = 0.08 + Math.max(0, -Math.cos(p)) * 0.85;
         arms[k].rotation.x = -Math.sin(p) * 0.4;
-        arms[k].rotation.z = (k ? 1 : -1) * 0.07;
+        arms[k].rotation.z = (k ? 1 : -1) * 0.13;
         forearms[k].rotation.x = -0.25 - Math.max(0, Math.sin(p)) * 0.35;
       });
       const core = g.children[0];

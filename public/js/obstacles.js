@@ -16,7 +16,33 @@ function grime(ctx, w, h) {
   weather(ctx, w, h, 0.08, 0.25);
 }
 
-const block = (w, h, d, material, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
+// Box with softened edges that catch the light; keeps the usual six faces and picture layout
+function softBox(w, h, d) {
+  const least = Math.min(w, h, d);
+  if (least < 0.2) return new THREE.BoxGeometry(w, h, d);
+  const r = Math.min(0.09, least * 0.18);
+  const geo = new THREE.BoxGeometry(w, h, d, 3, 3, 3);
+  const { position: p, normal: n, uv } = geo.attributes;
+  const half = [w / 2, h / 2, d / 2];
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    const at = [p.getX(i), p.getY(i), p.getZ(i)];
+    const inner = at.map((c, k) => Math.sign(c) * (half[k] - r));
+    const face = [n.getX(i), n.getY(i), n.getZ(i)];
+    v.set(...at.map((c, k) => (Math.abs(face[k]) > 0.5 ? face[k] : Math.abs(c) > half[k] - 1e-4 ? Math.sign(c) : 0))).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+    p.setXYZ(i, inner[0] + v.x * r, inner[1] + v.y * r, inner[2] + v.z * r);
+    // Side faces run along z, the others along x; the top and bottom go back along z
+    const across = Math.abs(face[0]) > 0.5 ? d : w;
+    const up = Math.abs(face[1]) > 0.5 ? d : h;
+    const slide = (t, size) => (t < 0.1 || t > 0.9 ? t : t < 0.5 ? r / size : 1 - r / size);
+    uv.setXY(i, slide(uv.getX(i), across), slide(uv.getY(i), up));
+  }
+  return geo;
+}
+const block = (w, h, d, material, x, y, z) => mesh(softBox(w, h, d), material, x, y, z);
+// Lacquered vehicle paint
+const lacquer = (color, roughness, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness, clearcoat: 0.7, clearcoatRoughness: 0.22, ...extra });
 
 // How many of each to keep ready. len and top are what the carpet can hit.
 const STOCK = {
@@ -72,7 +98,7 @@ export function makeObstacles(deliveryMat) {
   }));
 
   // Panelled truck sides with hand-painted flowers, borders and road dust
-  const panels = (c) => mat(0xffffff, 0.45, {
+  const panels = (c) => lacquer(0xffffff, 0.5, {
     metalness: 0.2,
     map: paint(768, 360, (ctx) => {
       ctx.fillStyle = c;
@@ -116,14 +142,14 @@ export function makeObstacles(deliveryMat) {
     side: panels(c),
     back: mat(0xffffff, 0.6, { map: createTruckTexture(c, text) }),
   }));
-  const navy = mat(BRAND.navyHex, 0.38, { metalness: 0.35 });
+  const navy = lacquer(BRAND.navyHex, 0.38, { metalness: 0.35 });
   trucks.push({ cab: navy, side: navy, back: deliveryMat });
   const tarp = mat(0x4a5148, 0.95);
 
   // Local buses, painted by route
   const buses = [['#1f5fa8', '#f1efe8', 'काठमाडौं – पोखरा'], ['#2f7d4f', '#f3e9c9', 'पाटन – थमेल'], ['#b5352f', '#f1efe8', 'काठमाडौं – लुम्बिनी'], ['#d8d4c8', '#1f6f7d', 'भक्तपुर – रत्नपार्क'], ['#c9831f', '#4b1f24', 'जोमसोम – पोखरा']].map(([main, band, route]) => ({
-    paint: mat(main, 0.35, { metalness: 0.3 }),
-    side: mat(0xffffff, 0.4, {
+    paint: lacquer(main, 0.45, { metalness: 0.15 }),
+    side: lacquer(0xffffff, 0.45, {
       map: paint(1024, 384, (ctx) => {
         ctx.fillStyle = main;
         ctx.fillRect(0, 0, 1024, 384);
@@ -145,7 +171,7 @@ export function makeObstacles(deliveryMat) {
         grime(ctx, 1024, 384);
       }),
     }),
-    back: mat(0xffffff, 0.45, {
+    back: lacquer(0xffffff, 0.45, {
       map: paint(384, 448, (ctx) => {
         ctx.fillStyle = main;
         ctx.fillRect(0, 0, 384, 448);
@@ -229,14 +255,14 @@ export function makeObstacles(deliveryMat) {
       g.add(head, topi, arm, mesh(new THREE.SphereGeometry(0.08, 10, 8), skin, 1.57, 2.6, -2.1), mesh(new THREE.SphereGeometry(0.22, 14, 10), shirt, 1.12, 2.08, -2.3));
     },
     tempo: (g, i) => {
-      const body = i % 2 ? buses[1].paint : mat(0xe9e6dc, 0.45);
+      const body = i % 2 ? buses[1].paint : lacquer(0xe9e6dc, 0.45);
       g.add(block(1.65, 0.75, 2.7, body, 0, 0.95, 0.1), block(1.65, 0.14, 2.9, body, 0, 2.3, 0.05), block(1.5, 0.82, 2.5, glass, 0, 1.78, 0.05));
       for (const x of [-0.78, 0.78]) for (const z of [-1.15, 0.1, 1.38]) g.add(block(0.08, 0.95, 0.08, body, x, 1.8, z));
       g.add(block(1.3, 0.3, 0.06, gold, 0, 1.05, 1.48), block(1.7, 0.12, 0.24, dark, 0, 0.56, 1.5), ...wheels([1], 0.75, 0.72), ...wheels([-1.2], 0.75, 0.12));
       for (const x of [-0.66, 0.66]) g.add(block(0.18, 0.18, 0.06, red, x, 0.78, 1.48));
     },
     taxi: (g) => {
-      const white = mat(0xeeeeea, 0.25, { metalness: 0.2 });
+      const white = lacquer(0xeeeeea, 0.3, { metalness: 0.2 });
       const lower = mesh(new THREE.CapsuleGeometry(0.42, 2.9, 8, 18), white, 0, 0.72, 0);
       lower.rotation.x = Math.PI / 2;
       lower.scale.set(1.95, 1, 0.8);
