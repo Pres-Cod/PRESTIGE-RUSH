@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 // Saved progress, carpets to buy, and rotating missions
 
 const STORAGE_KEY = 'prestige_carpet_rush_v1';
@@ -13,14 +15,14 @@ export const SKINS = [
 
 // best: true keeps the best single run; otherwise progress adds up across runs
 const MISSION_TYPES = {
-  momos: { icon: '🥟', text: (n) => `Collect ${n} momos`, base: 60 },
-  distance: { icon: '🏁', text: (n) => `Fly ${n} m in one run`, base: 600, best: true },
-  jumps: { icon: '⬆️', text: (n) => `Jump over ${n} rugs`, base: 10 },
-  ducks: { icon: '⬇️', text: (n) => `Duck under ${n} gates`, base: 10 },
-  close: { icon: '⚡', text: (n) => `Pull off ${n} close calls`, base: 5 },
-  powers: { icon: '🎁', text: (n) => `Grab ${n} power-ups`, base: 4 },
-  combo: { icon: '🔥', text: (n) => `Reach a x${n} combo`, base: 3, best: true, max: 6 },
-  smash: { icon: '💥', text: (n) => `Smash ${n} obstacles on chiya`, base: 5 },
+  momos: { icon: '🥟', text: (n) => t('Collect {n} momos', { n }), base: 60 },
+  distance: { icon: '🏁', text: (n) => t('Fly {n} m in one run', { n }), base: 600, best: true },
+  jumps: { icon: '⬆️', text: (n) => t('Jump over {n} rugs', { n }), base: 10 },
+  ducks: { icon: '⬇️', text: (n) => t('Duck under {n} gates', { n }), base: 10 },
+  close: { icon: '⚡', text: (n) => t('Pull off {n} close calls', { n }), base: 5 },
+  powers: { icon: '🎁', text: (n) => t('Grab {n} power-ups', { n }), base: 4 },
+  combo: { icon: '🔥', text: (n) => t('Reach a x{n} combo', { n }), base: 3, best: true, max: 6 },
+  smash: { icon: '💥', text: (n) => t('Smash {n} obstacles on chiya', { n }), base: 5 },
 };
 
 // Every achievement has eight levels, and each level lights one letter
@@ -28,24 +30,23 @@ export const WORD = 'PRESTIGE';
 const LETTER_REWARDS = [25, 40, 60, 100, 150, 250, 400, 600];
 export const WORD_REWARD = 200; // for collecting all the letters on the course
 
-const num = (n) => n.toLocaleString();
-
 // best: true compares single results; otherwise the count adds up for life
 export const ACHIEVEMENTS = {
-  word: { icon: '🔤', name: 'Prestige Speller', text: (n) => `Spell PRESTIGE ${n === 1 ? 'once' : `${num(n)} times`}`, goals: [1, 3, 7, 15, 30, 60, 100, 200] },
-  designs: { icon: '🧶', name: 'Master Designer', text: (n) => `Finish ${num(n)} carpet ${n === 1 ? 'design' : 'designs'}`, goals: [1, 3, 8, 20, 40, 80, 150, 300] },
-  wins: { icon: '🥇', name: 'Race Champion', text: (n) => `Win ${num(n)} ${n === 1 ? 'race' : 'races'}`, goals: [1, 3, 8, 20, 40, 80, 150, 300] },
-  distance: { icon: '🏁', name: 'Long Hauler', text: (n) => `Fly ${num(n)} m in one run`, goals: [250, 500, 900, 1400, 2000, 2800, 3800, 5000], best: true },
-  score: { icon: '🏆', name: 'High Flyer', text: (n) => `Score ${num(n)} in one run`, goals: [2000, 5000, 10000, 20000, 35000, 60000, 90000, 130000], best: true },
-  flown: { icon: '🗺️', name: 'Wall to Wall', text: (n) => `Fly ${num(n)} m in total`, goals: [2000, 6000, 15000, 35000, 75000, 150000, 250000, 400000] },
-  momos: { icon: '🥟', name: 'Momo Lover', text: (n) => `Collect ${num(n)} momos`, goals: [50, 200, 600, 1500, 3000, 6000, 10000, 15000] },
-  jumps: { icon: '⬆️', name: 'Rug Hopper', text: (n) => `Jump over ${num(n)} rugs`, goals: [10, 40, 100, 250, 500, 1000, 1700, 2500] },
-  ducks: { icon: '⬇️', name: 'Marigold Bow', text: (n) => `Duck under ${num(n)} gates`, goals: [10, 40, 100, 250, 500, 1000, 1700, 2500] },
-  close: { icon: '⚡', name: 'Khatra Player', text: (n) => `Pull off ${num(n)} close calls`, goals: [5, 20, 60, 140, 280, 500, 800, 1200] },
-  climbs: { icon: '🔥', name: 'Combo Weaver', text: (n) => `Raise your combo ${num(n)} times`, goals: [5, 25, 75, 180, 400, 800, 1500, 2500] },
-  smash: { icon: '💥', name: 'Chiya Power', text: (n) => `Smash ${num(n)} obstacles on chiya`, goals: [5, 20, 60, 140, 300, 600, 1000, 1500] },
-  powers: { icon: '🎁', name: 'Power Shopper', text: (n) => `Grab ${num(n)} power-ups`, goals: [5, 15, 40, 100, 200, 400, 700, 1000] },
-  missions: { icon: '📋', name: 'Trusted Installer', text: (n) => `Finish ${num(n)} missions`, goals: [2, 6, 15, 35, 70, 120, 200, 300] },
+  word: { icon: '🔤', name: 'Prestige Speller', text: (n) => t(n === 1 ? 'Spell PRESTIGE once' : 'Spell PRESTIGE {n} times', { n }), goals: [1, 3, 7, 15, 30, 60, 100, 200] },
+  designs: { icon: '🧶', name: 'Master Designer', text: (n) => t(n === 1 ? 'Finish a carpet design' : 'Finish {n} carpet designs', { n }), goals: [1, 3, 8, 20, 40, 80, 150, 300] },
+  wins: { icon: '🥇', name: 'Race Champion', text: (n) => t(n === 1 ? 'Win a race' : 'Win {n} races', { n }), goals: [1, 3, 8, 20, 40, 80, 150, 300] },
+  distance: { icon: '🏁', name: 'Long Hauler', text: (n) => t('Fly {n} m in one run', { n }), goals: [250, 500, 900, 1400, 2000, 2800, 3800, 5000], best: true },
+  score: { icon: '🏆', name: 'High Flyer', text: (n) => t('Score {n} in one run', { n }), goals: [2000, 5000, 10000, 20000, 35000, 60000, 90000, 130000], best: true },
+  flown: { icon: '🗺️', name: 'Wall to Wall', text: (n) => t('Fly {n} m in total', { n }), goals: [2000, 6000, 15000, 35000, 75000, 150000, 250000, 400000] },
+  momos: { icon: '🥟', name: 'Momo Lover', text: (n) => t('Collect {n} momos', { n }), goals: [50, 200, 600, 1500, 3000, 6000, 10000, 15000] },
+  jumps: { icon: '⬆️', name: 'Rug Hopper', text: (n) => t('Jump over {n} rugs', { n }), goals: [10, 40, 100, 250, 500, 1000, 1700, 2500] },
+  ducks: { icon: '⬇️', name: 'Marigold Bow', text: (n) => t('Duck under {n} gates', { n }), goals: [10, 40, 100, 250, 500, 1000, 1700, 2500] },
+  close: { icon: '⚡', name: 'Khatra Player', text: (n) => t('Pull off {n} close calls', { n }), goals: [5, 20, 60, 140, 280, 500, 800, 1200] },
+  climbs: { icon: '🔥', name: 'Combo Weaver', text: (n) => t('Raise your combo {n} times', { n }), goals: [5, 25, 75, 180, 400, 800, 1500, 2500] },
+  smash: { icon: '💥', name: 'Chiya Power', text: (n) => t('Smash {n} obstacles on chiya', { n }), goals: [5, 20, 60, 140, 300, 600, 1000, 1500] },
+  powers: { icon: '🎁', name: 'Power Shopper', text: (n) => t('Grab {n} power-ups', { n }), goals: [5, 15, 40, 100, 200, 400, 700, 1000] },
+  places: { icon: '🏔️', name: 'Nepal Explorer', text: (n) => t('Visit {n} places in Nepal', { n }), goals: [2, 6, 15, 35, 70, 130, 200, 300] },
+  missions: { icon: '📋', name: 'Trusted Installer', text: (n) => t('Finish {n} missions', { n }), goals: [2, 6, 15, 35, 70, 120, 200, 300] },
 };
 export const MAX_LEVEL = Object.keys(ACHIEVEMENTS).length * WORD.length;
 export const letterReward = (tier) => LETTER_REWARDS[tier];
@@ -147,7 +148,7 @@ export function getRank(state) {
   return {
     level,
     name,
-    next: next ? `${next[0] - level} to ${next[1]}` : 'Top rank',
+    next: next ? t('{n} to {rank}', { n: next[0] - level, rank: t(next[1]) }) : t('Top rank'),
     pct: next ? ((level - from) / (next[0] - from)) * 100 : 100,
   };
 }

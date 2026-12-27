@@ -4,7 +4,7 @@ import base64, pathlib, re
 root = pathlib.Path(__file__).parent
 pub = root / 'public'
 code = ["import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';"]
-for name in ['audio', 'progress', 'design', 'rivals', 'textures', 'art', 'scene', 'game']:
+for name in ['audio', 'i18n', 'progress', 'design', 'rivals', 'textures', 'art', 'nepal', 'scene', 'game']:
     src = (pub / 'js' / f'{name}.js').read_text()
     src = re.sub(r"^import\s[^;]*?from\s+'[^']+';\n", '', src, flags=re.M)
     code.append(re.sub(r'^export (?=(async |const|function|class))', '', src, flags=re.M))
@@ -16,6 +16,10 @@ html = re.sub(r'\s*<script type="importmap">.*?</script>', '', html, flags=re.S)
 html = re.sub(r'\s*<link rel="icon"[^>]*>', '', html)
 html = html.replace('<link rel="stylesheet" href="./styles.css" />', '<style>\n' + (pub / 'styles.css').read_text() + '</style>')
 html = html.replace('./assets/prestige-logo.png', logo)
+for name in ['visit-nepal', 'gaurav-nepali']:
+    image = 'data:image/png;base64,' + base64.b64encode((pub / f'assets/{name}.png').read_bytes()).decode()
+    html = html.replace(f'./assets/{name}.png', image)
+    js = js.replace(f'./assets/{name}.png', image)
 html = html.replace('<script type="module" src="./js/game.js"></script>', '<script type="module">\n' + js + '</script>')
 assert './' not in re.sub(r'base64,[^"]+', '', html), 'a local file reference was left behind'
 (root / 'dist').mkdir(exist_ok=True)

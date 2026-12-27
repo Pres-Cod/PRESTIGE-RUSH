@@ -16,8 +16,9 @@ import {
 } from './progress.js';
 import { DESIGN_STEPS, designName, paintCarpet, plainDesign } from './design.js';
 import { RIVALS, makeRivals, stepRival } from './rivals.js';
-import { BRAND, loadLogo } from './textures.js';
-import { GameWorld, HOVER_Y, LANE_W, TRUCK_LEN, ZONES } from './scene.js';
+import { getLang, num, setLang, t, translatePage } from './i18n.js';
+import { BRAND, loadLogo, loadPosters } from './textures.js';
+import { GameWorld, HOVER_Y, LANE_W, TRUCK_LEN, ZONES, ZONE_LENGTH } from './scene.js';
 
 const STEP = 1 / 120;
 const VIEW_AHEAD = 125;
@@ -27,7 +28,6 @@ const GRAVITY = (8 * JUMP_HEIGHT) / JUMP_TIME ** 2;
 const JUMP_VEL = (GRAVITY * JUMP_TIME) / 2;
 const DUCK_TIME = 0.62;
 const DUCK_Y = 0.42;
-const ZONE_LENGTH = 500;
 const COMBO_STEP = 12; // combo points per multiplier level
 const MAX_MULT = 6;
 const COMBO_HOLD = 3.5; // seconds before an idle combo drops a level
@@ -69,9 +69,11 @@ class CarpetRush {
     this._reset();
     this._bind();
     this._syncSound();
+    this._syncLang();
     $('go-logo').src = document.querySelector('.brand-logo').src;
     this._catchUp();
     this._renderMenu();
+    loadPosters().then((images) => this.world.setPosters(images));
     loadLogo().then((img) => this.world.setLogo(img));
     this.last = performance.now();
     requestAnimationFrame((t) => this._loop(t));
@@ -99,6 +101,10 @@ class CarpetRush {
     click('go-rank', () => this.openAwards());
     click('btn-close-awards', () => this._closeModals());
     click('btn-mute', () => this._toggleMute());
+    click('btn-lang', () => {
+      setLang(getLang() === 'ne' ? 'en' : 'ne');
+      this._syncLang();
+    });
     for (const id of MODALS) {
       $(id).addEventListener('click', (e) => e.target === $(id) && this._closeModals());
     }
@@ -213,11 +219,11 @@ class CarpetRush {
     // A rival never flies the player's own carpet
     this.world.setDesign(null);
     if (this.tutorial) this.nextChoice = 150;
-    this.world.setRivals(RIVALS.map((r) => ({ name: r.name, skin: getSkin(r.skins.find((id) => id !== this.progress.skin)) })));
+    this.world.setRivals(RIVALS.map((r) => ({ name: t(r.name), skin: getSkin(r.skins.find((id) => id !== this.progress.skin)) })));
     this.tutorial = this.progress.runs === 0;
     this._show('hud');
     this._syncHud(true);
-    this._hint(this.tutorial ? 'Swipe or use ← → to change lanes' : `Race Maya and Raju. You have ${TRIES} tries!`, this.tutorial ? 3200 : 2200);
+    this._hint(this.tutorial ? t('Swipe or use ← → to change lanes') : t('Race Maya and Raju. You have {n} tries!', { n: TRIES }), this.tutorial ? 3200 : 2200);
   }
 
   showMenu() {
@@ -289,21 +295,29 @@ class CarpetRush {
     $('toast').hidden = $('hint').hidden = true;
     saveProgress(p);
 
-    $('go-score').textContent = score.toLocaleString();
-    $('go-best').textContent = p.best.toLocaleString();
+    this.summary = { score, isBest, place, prize, line: isBest ? 'New personal best. Dami!' : pick(CRASH_LINES) };
+    this._renderOver();
+    this._show('overlay-over');
+  }
+
+  _renderOver() {
+    const p = this.progress;
+    const { score, isBest, place, prize, line } = this.summary;
+    $('go-score').textContent = num(score);
+    $('go-best').textContent = num(p.best);
     $('go-new-best').hidden = !isBest;
-    $('go-place').textContent = place === 0 ? 'You won the race!' : `${PLACES[place]} place`;
-    $('go-line').textContent = isBest ? 'New personal best. Dami!' : pick(CRASH_LINES);
-    $('go-momos').textContent = `+${this.runMomos}${prize ? ` and ${prize} prize` : ''}`;
+    $('go-place').textContent = place === 0 ? t('You won the race!') : t('{place} place', { place: t(PLACES[place]) });
+    $('go-line').textContent = t(line);
+    $('go-momos').textContent = prize ? t('+{n} and {prize} prize', { n: this.runMomos, prize }) : `+${num(this.runMomos)}`;
     $('go-race').innerHTML = this.result
-      .map((r, i) => `<li class="${r.you ? 'you' : ''}"><span>${PLACES[i]}</span><b>${r.name}</b>${Math.floor(r.dist).toLocaleString()} m</li>`)
+      .map((r, i) => `<li class="${r.you ? 'you' : ''}"><span>${t(PLACES[i])}</span><b>${t(r.name)}</b>${t('{n} m', { n: Math.floor(r.dist) })}</li>`)
       .join('');
     $('btn-revive').hidden = this.revived || p.bank < REVIVE_COST;
-    $('btn-revive').textContent = `Keep flying · 🥟 ${REVIVE_COST}`;
+    $('btn-revive').textContent = t('Keep flying · 🥟 {n}', { n: REVIVE_COST });
     this._renderRank($('go-rank'));
     this._renderUnlocked();
     this._renderDesign();
-    this._show('overlay-over');
+    this._renderJourney();
   }
 
   revive() {
@@ -406,7 +420,7 @@ class CarpetRush {
     const step = DESIGN_STEPS[this.chosen];
     const options = shuffle(step.options).slice(0, 3);
     this.choice = { s, step, options, asked: false };
-    this.world.setChoice(options.map((o) => ({ design: { ...this.design, [step.key]: o.id }, name: o.name })));
+    this.world.setChoice(options.map((o) => ({ design: { ...this.design, [step.key]: o.id }, name: t(o.name) })));
     this.nextChoice = s + CHOICE_GAP;
     this.nextRow = s + this._cruise(s) * 1.25;
     return true;
@@ -418,7 +432,7 @@ class CarpetRush {
     const left = c.s - this.dist;
     if (!c.asked && left < 55) {
       c.asked = true;
-      this._hint(`${c.step.ask}: fly through one`, 2400);
+      this._hint(t('{ask}: fly through one', { ask: t(c.step.ask) }), 2400);
     }
     if (left > 0) return;
     const lane = clamp(Math.round(this.x / LANE_W), -1, 1);
@@ -429,10 +443,10 @@ class CarpetRush {
     this.world.setDesign(this.design);
     this.world.burst(this.x, 1.4, 0, 22, BRAND.goldHex, 7);
     this.sound.power();
-    this._popup(option.name, 'pop-gold');
+    this._popup(t(option.name), 'pop-gold');
     if (this.chosen < DESIGN_STEPS.length) return;
     this._achieve('designs', 1);
-    this._hint(`Carpet finished: ${designName(this.design)}`, 2600);
+    this._hint(t('Carpet finished: {name}', { name: designName(this.design) }), 2600);
   }
 
   _letters() {
@@ -450,7 +464,7 @@ class CarpetRush {
         p.letters = 0;
         p.bank += WORD_REWARD;
         this.spelled = true;
-        this.toasts.push({ icon: '🏆', title: 'You spelled PRESTIGE!', note: `+${WORD_REWARD} 🥟` });
+        this.toasts.push({ icon: '🏆', title: t('You spelled PRESTIGE!'), note: `+${num(WORD_REWARD)} 🥟` });
         this._achieve('word', 1);
         this._nextToast();
       }
@@ -533,7 +547,9 @@ class CarpetRush {
     const zone = Math.floor(this.dist / ZONE_LENGTH);
     if (zone !== this.zone) {
       this.zone = zone;
-      this._hint(`${zone * ZONE_LENGTH} m · ${ZONES[zone % ZONES.length].name}`, 2400);
+      const place = ZONES[zone % ZONES.length];
+      this._hint(t('Welcome to {place}', { place: t(place.name) }), 3400, t(place.fact));
+      this._achieve('places', 1);
       this.sound.achievement();
     }
   }
@@ -544,7 +560,7 @@ class CarpetRush {
       if (!stepRival(b, dt, run)) continue;
       if (Math.abs(b.dist - this.dist) < 60) this.world.burst(b.x, b.y, this.dist - b.dist, 16, BRAND.crimsonHex, 7);
       const left = this.rivals.some((r) => !r.out);
-      this._hint(left ? `${b.name} crashed out!` : 'Both rivals are out. Keep flying!', 2200);
+      this._hint(left ? t('{name} crashed out!', { name: t(b.name) }) : t('Both rivals are out. Keep flying!'), 2200);
     }
   }
 
@@ -568,7 +584,7 @@ class CarpetRush {
           this.world.shake = 0.45;
           this.sound.hit();
           this._score(50);
-          this._popup('SMASH! +50', 'pop-gold');
+          this._popup(t('SMASH! +50'), 'pop-gold');
           this._mission('smash', 1);
           this.world.releaseObstacle(o.type, o.mesh);
           return false;
@@ -585,14 +601,14 @@ class CarpetRush {
             this.speed *= 0.7;
             this.world.shake = 0.6;
             this.sound.duck();
-            this._popup('Careful!', 'pop-red');
+            this._popup(t('Careful!'), 'pop-red');
           } else if (this.active.shield > 0) {
             this.active.shield = 0;
             this.safe = 1.3;
             this.world.shake = 0.6;
             this.world.burst(this.x, this.y, 0, 22, 0x7fe0ff, 8);
             this.sound.hit();
-            this._popup('Shield saved you!', 'pop-blue');
+            this._popup(t('Shield saved you!'), 'pop-blue');
             this.world.releaseObstacle(o.type, o.mesh);
             return false;
           } else {
@@ -617,7 +633,7 @@ class CarpetRush {
             this._addCombo(5);
             this._mission('close', 1);
             this.sound.closeCall();
-            this._popup(`${pick(CLOSE_LINES)} +${50 * this.mult}`, 'pop-gold');
+            this._popup(`${t(pick(CLOSE_LINES))} +${num(50 * this.mult)}`, 'pop-gold');
           }
         }
       }
@@ -666,7 +682,7 @@ class CarpetRush {
       this.power = null;
       this.sound.power();
       this.world.burst(this.x, this.y, 0, 18, BRAND.goldHex, 6);
-      this._popup(`${POWERS[p.type].icon} ${POWERS[p.type].name}`, 'pop-gold');
+      this._popup(`${POWERS[p.type].icon} ${t(POWERS[p.type].name)}`, 'pop-gold');
       this._mission('powers', 1);
     } else if (z > 8) this.power = null;
   }
@@ -691,7 +707,7 @@ class CarpetRush {
     for (const m of trackMission(this.progress, kind, amount)) {
       this._achieve('missions', 1);
       const d = describeMission(m);
-      this.toasts.push({ icon: d.icon, title: d.text, note: `Mission done · +${m.reward} 🥟` });
+      this.toasts.push({ icon: d.icon, title: d.text, note: t('Mission done · +{n} 🥟', { n: m.reward }) });
       this.sound.achievement();
       saveProgress(this.progress);
     }
@@ -704,7 +720,7 @@ class CarpetRush {
     this.unlocked.push(...earned);
     if (this.state !== 'over') {
       for (const a of earned) {
-        this.toasts.push({ icon: a.icon, title: `${a.name}: ${WORD.slice(0, a.tier)}`, note: `Letter ${a.tier} of ${WORD.length} · +${a.reward} 🥟` });
+        this.toasts.push({ icon: a.icon, title: `${t(a.name)}: ${WORD.slice(0, a.tier)}`, note: t('Letter {a} of {b} · +{n} 🥟', { a: a.tier, b: WORD.length, n: a.reward }) });
       }
     }
     this.sound.achievement();
@@ -718,7 +734,7 @@ class CarpetRush {
     if (!earned.length) return;
     const momos = earned.reduce((sum, a) => sum + a.reward, 0);
     saveProgress(this.progress);
-    this.toasts.push({ icon: '🏆', title: `${earned.length} achievement letters from past flights`, note: `+${momos} 🥟` });
+    this.toasts.push({ icon: '🏆', title: t('{n} achievement letters from past flights', { n: earned.length }), note: `+${num(momos)} 🥟` });
     this._nextToast();
   }
 
@@ -738,20 +754,20 @@ class CarpetRush {
       const el = $(id);
       if (force || el.textContent !== text) el.textContent = text;
     };
-    set('hud-score', Math.floor(this.score).toLocaleString());
-    set('hud-momos', String(this.runMomos));
+    set('hud-score', num(Math.floor(this.score)));
+    set('hud-momos', num(this.runMomos));
     set('hud-tries', '❤️'.repeat(this.tries));
-    set('hud-dist', `${Math.floor(this.dist)} m`);
-    set('hud-mult', `x${this.mult}`);
+    set('hud-dist', t('{n} m', { n: Math.floor(this.dist) }));
+    set('hud-mult', `x${num(this.mult)}`);
     if (force || this.lettersShown !== this.progress.letters) {
       this.lettersShown = this.progress.letters;
       $('hud-word').innerHTML = wordHtml(this.lettersShown);
     }
     $('hud-mult').dataset.level = this.mult;
     const race = this._standings().map((r, i) => {
-      const gap = Math.round(r.dist - this.dist);
-      const note = r.you ? '' : r.out ? 'out' : `${gap > 0 ? '+' : ''}${gap} m`;
-      return `<li class="${r.you ? 'you' : r.out ? 'out' : ''}"><span>${i + 1}</span><b>${r.name}</b><span>${note}</span></li>`;
+      const gap = Math.round(r.dist - this.dist) || 0; // never -0
+      const note = r.you ? '' : r.out ? t('out') : `${gap > 0 ? '+' : ''}${t('{n} m', { n: gap })}`;
+      return `<li class="${r.you ? 'you' : r.out ? 'out' : ''}"><span>${num(i + 1)}</span><b>${t(r.name)}</b><span>${note}</span></li>`;
     }).join('');
     if (force || race !== this.raceShown) $('hud-race').innerHTML = this.raceShown = race;
     const fill = this.mult === MAX_MULT ? 1 : (this.combo % COMBO_STEP) / COMBO_STEP;
@@ -763,9 +779,10 @@ class CarpetRush {
     }
   }
 
-  _hint(text, ms) {
+  _hint(text, ms, note = '') {
     const el = $('hint');
     el.textContent = text;
+    if (note) el.append(Object.assign(document.createElement('small'), { textContent: note }));
     el.hidden = false;
     clearTimeout(this.hintTimer);
     this.hintTimer = setTimeout(() => (el.hidden = true), ms);
@@ -804,6 +821,17 @@ class CarpetRush {
     this._syncSound();
   }
 
+  _syncLang() {
+    translatePage();
+    // The button offers the other language, in its own script
+    $('btn-lang').textContent = getLang() === 'ne' ? 'EN' : 'ने';
+    if (this.state === 'menu') this._renderMenu();
+    if (this.state === 'over') this._renderOver();
+    if (this.state === 'paused' || this.state === 'playing') this._syncHud(true);
+    if (!$('modal-shop').hidden) this._renderShop();
+    if (!$('modal-awards').hidden) this.openAwards();
+  }
+
   _syncSound() {
     // SVG elements have no .hidden property, so set the attribute itself
     $('icon-sound-on').toggleAttribute('hidden', this.sound.muted);
@@ -816,23 +844,34 @@ class CarpetRush {
         const d = describeMission(m);
         const pct = Math.min(100, (m.value / m.target) * 100);
         return `<li><span class="m-icon">${d.icon}</span><div class="m-body"><div class="m-text">${d.text}</div>
-          <div class="m-bar"><i style="width:${pct}%"></i></div></div><span class="m-reward">+${m.reward} 🥟</span></li>`;
+          <div class="m-bar"><i style="width:${pct}%"></i></div></div><span class="m-reward">+${num(m.reward)} 🥟</span></li>`;
       })
       .join('');
   }
 
   _renderMenu() {
-    $('menu-best').textContent = this.progress.best.toLocaleString();
-    $('menu-bank').textContent = this.progress.bank.toLocaleString();
+    $('menu-best').textContent = num(this.progress.best);
+    $('menu-bank').textContent = num(this.progress.bank);
     this._renderMissions($('menu-missions'));
     this._renderRank($('menu-rank'));
   }
 
   _renderRank(el) {
     const r = getRank(this.progress);
-    el.innerHTML = `<span class="rank-level">${r.level}</span><span class="m-body">
-      <span class="rank-top"><b>${r.name}</b><span>${r.next}</span></span>
-      <span class="m-bar"><i style="width:${r.pct}%"></i></span></span><span class="rank-link">Achievements ›</span>`;
+    el.innerHTML = `<span class="rank-level">${num(r.level)}</span><span class="m-body">
+      <span class="rank-top"><b>${t(r.name)}</b><span>${r.next}</span></span>
+      <span class="m-bar"><i style="width:${r.pct}%"></i></span></span><span class="rank-link">${t('Achievements ›')}</span>`;
+  }
+
+  _renderJourney() {
+    const reached = Math.floor(this.dist / ZONE_LENGTH);
+    const seen = [...new Set(ZONES.slice(0, reached + 1).map((z) => t(z.name)))];
+    const next = ZONES[(reached + 1) % ZONES.length];
+    $('go-trip').textContent = t('Your journey: {places}', { places: seen.join(' → ') });
+    $('go-next').textContent = t('Next stop: {place}, {m} m away', {
+      place: t(next.name),
+      m: Math.ceil((reached + 1) * ZONE_LENGTH - this.dist),
+    });
   }
 
   _renderDesign() {
@@ -841,7 +880,7 @@ class CarpetRush {
     canvas.setAttribute('aria-label', `Your carpet, ${designName(this.design)}`);
     $('go-design').textContent = designName(this.design);
     const left = DESIGN_STEPS.length - this.chosen;
-    $('go-design-note').textContent = left ? `${this.chosen} of ${DESIGN_STEPS.length} choices made` : 'Designed by you';
+    $('go-design-note').textContent = left ? t('{a} of {b} choices made', { a: this.chosen, b: DESIGN_STEPS.length }) : t('Designed by you');
     const n = this.spelled ? WORD.length : this.progress.letters;
     $('go-word').innerHTML = wordHtml(n);
     $('go-word').setAttribute('aria-label', `${n} of ${WORD.length} letters of PRESTIGE collected`);
@@ -853,13 +892,13 @@ class CarpetRush {
     const more = this.unlocked.length - shown.length;
     el.hidden = !shown.length;
     el.innerHTML =
-      shown.map((a) => `<span class="chip">${a.icon} ${a.name} <span class="word">${wordHtml(a.tier)}</span></span>`).join('') +
-      (more ? `<span class="chip">+${more} more</span>` : '');
+      shown.map((a) => `<span class="chip">${a.icon} ${t(a.name)} <span class="word">${wordHtml(a.tier)}</span></span>`).join('') +
+      (more ? `<span class="chip">${t('+{n} more', { n: more })}</span>` : '');
   }
 
   openAwards() {
     const p = this.progress;
-    $('awards-level').textContent = `${getRank(p).level} / ${MAX_LEVEL}`;
+    $('awards-level').textContent = `${num(getRank(p).level)} / ${num(MAX_LEVEL)}`;
     $('awards-list').innerHTML = Object.entries(ACHIEVEMENTS)
       .map(([kind, a]) => {
         const tier = p.tiers[kind] || 0;
@@ -867,10 +906,10 @@ class CarpetRush {
         const goal = a.goals[Math.min(tier, WORD.length - 1)];
         const value = Math.min(goal, p.stats[kind] || 0);
         return `<li><span class="m-icon">${a.icon}</span><div class="m-body">
-          <div class="award-top"><b>${a.name}</b><span class="word" role="img" aria-label="${tier} of ${WORD.length} letters">${wordHtml(tier)}</span></div>
-          <div class="award-goal"><span>${a.text(goal)}</span><span>${value.toLocaleString()} / ${goal.toLocaleString()}</span></div>
+          <div class="award-top"><b>${t(a.name)}</b><span class="word" role="img" aria-label="${tier} of ${WORD.length} letters">${wordHtml(tier)}</span></div>
+          <div class="award-goal"><span>${a.text(goal)}</span><span>${num(value)} / ${num(goal)}</span></div>
           <div class="m-bar"><i style="width:${(value / goal) * 100}%"></i></div>
-          <div class="award-next">${done ? 'PRESTIGE complete' : `Next letter ${WORD[tier]} · +${letterReward(tier)} 🥟`}</div>
+          <div class="award-next">${done ? t('PRESTIGE complete') : t('Next letter {c} · +{n} 🥟', { c: WORD[tier], n: letterReward(tier) })}</div>
         </div></li>`;
       })
       .join('');
@@ -885,7 +924,7 @@ class CarpetRush {
 
   _renderShop() {
     const p = this.progress;
-    $('shop-bank').textContent = p.bank.toLocaleString();
+    $('shop-bank').textContent = num(p.bank);
     $('shop-grid').replaceChildren(
       ...SKINS.map((skin) => {
         const owned = p.owned.includes(skin.id);
@@ -894,9 +933,9 @@ class CarpetRush {
         btn.type = 'button';
         btn.className = `skin-card${equipped ? ' selected' : ''}`;
         btn.disabled = !owned && p.bank < skin.price;
-        const label = equipped ? 'Flying now' : owned ? 'Use this' : `🥟 ${skin.price.toLocaleString()}`;
+        const label = equipped ? t('Flying now') : owned ? t('Use this') : `🥟 ${num(skin.price)}`;
         btn.innerHTML = `<div class="skin-swatch" style="--a:${skin.primary};--b:${skin.accent};--c:${skin.trim}"></div>
-          <div class="skin-name">${skin.name}</div><div class="skin-status">${label}</div>`;
+          <div class="skin-name">${t(skin.name)}</div><div class="skin-status">${label}</div>`;
         btn.addEventListener('click', () => {
           if (!owned) {
             p.bank -= skin.price;
@@ -927,7 +966,7 @@ class CarpetRush {
       const n = Math.ceil(this.countdown / 0.6);
       if (n !== this.countShown) {
         this.countShown = n;
-        this._hint(n > 0 ? String(n) : 'Go!', 600);
+        this._hint(n > 0 ? num(n) : t('Go!'), 600);
         this.sound.tick(n <= 0);
       }
     } else if (this.state === 'playing') {
@@ -946,7 +985,7 @@ class CarpetRush {
         this.tries--;
         if (this.tries > 0) {
           this._respawn();
-          this._popup(this.tries === 1 ? 'Last try!' : `${this.tries} tries left`, 'pop-red');
+          this._popup(this.tries === 1 ? t('Last try!') : t('{n} tries left', { n: this.tries }), 'pop-red');
         } else this._gameOver();
       }
     } else if (this.state === 'over') {
@@ -984,8 +1023,8 @@ class CarpetRush {
   _coach() {
     const next = this.obstacles.find((o) => o.s > this.dist);
     if (!next || next === this.coached || next.s - this.dist > 24) return;
-    if (next.type === 'low') this._hint('Swipe up or ↑ to jump', 1500);
-    if (next.type === 'high') this._hint('Swipe down or ↓ to duck', 1500);
+    if (next.type === 'low') this._hint(t('Swipe up or ↑ to jump'), 1500);
+    if (next.type === 'high') this._hint(t('Swipe down or ↓ to duck'), 1500);
     this.coached = next;
     if (this.dist > 170) this.tutorial = false;
   }

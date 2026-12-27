@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1e2c4c" />
   <title>Prestige Carpet Rush</title>
-  <meta name="description" content="A 3D endless runner game in which a rider steers a flying carpet down a three-lane Kathmandu street. Players change lanes, jump rolled rugs, duck under marigold gates, dodge trucks, collect momos, grab power-ups, complete missions and buy new carpets. Realistic brick, cobblestone and mountain scenery with Prestige Flooring branding. Similar to Subway Surfers or Temple Run." />
+  <meta name="description" content="A 3D endless runner game in which a rider steers a flying carpet down a three-lane Kathmandu street. Players change lanes, jump rolled rugs, duck under marigold gates, dodge trucks, pass through Kathmandu, Patan, Lumbini, Pokhara and Sagarmatha, collect momos, grab power-ups, complete missions and buy new carpets. Realistic brick, cobblestone and mountain scenery with Prestige Flooring branding. Similar to Subway Surfers or Temple Run." />
   <link rel="icon" type="image/png" href="./assets/prestige-logo.png" />
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
@@ -25,6 +25,7 @@
       <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause" hidden>
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>
       </button>
+      <button id="btn-lang" class="icon-btn lang" type="button" aria-label="नेपाली / English">ने</button>
       <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound">
         <svg id="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
           <path d="M11 5 6 9H2v6h4l5 4V5Z"/>
@@ -69,24 +70,25 @@
     <section id="overlay-menu" class="overlay menu">
       <div class="menu-top">
         <img class="brand-logo" src="./assets/prestige-logo.png" alt="Prestige Flooring" draggable="false" />
-        <h1>Carpet Rush</h1>
+        <h1 data-t="Carpet Rush">Carpet Rush</h1>
+        <p class="menu-sub" data-t="A flight through Nepal">A flight through Nepal</p>
       </div>
       <div class="menu-bottom">
         <ul id="menu-missions" class="missions" aria-label="Missions"></ul>
         <button id="menu-rank" class="rank" type="button"></button>
-        <div class="stats"><span>Best <b id="menu-best">0</b></span><span>Momos <b id="menu-bank">0</b></span></div>
+        <div class="stats"><span><span data-t="Best">Best</span> <b id="menu-best">0</b></span><span><span data-t="Momos">Momos</span> <b id="menu-bank">0</b></span></div>
         <div class="btn-row">
-          <button id="btn-shop" class="ghost-btn" type="button">Carpets</button>
-          <button id="btn-play" class="play-btn" type="button">Play</button>
+          <button id="btn-shop" class="ghost-btn" type="button" data-t="Carpets">Carpets</button>
+          <button id="btn-play" class="play-btn" type="button" data-t="Play">Play</button>
         </div>
       </div>
     </section>
 
     <section id="overlay-pause" class="overlay dim" hidden>
       <div class="card">
-        <h2>Paused</h2>
-        <button id="btn-resume" class="play-btn" type="button">Resume</button>
-        <button id="btn-quit" class="ghost-btn" type="button">Quit to menu</button>
+        <h2 data-t="Paused">Paused</h2>
+        <button id="btn-resume" class="play-btn" type="button" data-t="Resume">Resume</button>
+        <button id="btn-quit" class="ghost-btn" type="button" data-t="Quit to menu">Quit to menu</button>
       </div>
     </section>
 
@@ -105,17 +107,21 @@
           </figure>
           <div class="go-side">
             <div id="go-score" class="go-score">0</div>
-        <div class="stats"><span id="go-new-best" class="new-best">New best</span><span>Best <b id="go-best">0</b></span><span>🥟 <b id="go-momos">+0</b></span></div>
+        <div class="stats"><span id="go-new-best" class="new-best" data-t="New best">New best</span><span><span data-t="Best">Best</span> <b id="go-best">0</b></span><span>🥟 <b id="go-momos">+0</b></span></div>
             <div id="go-word" class="word big" role="img"></div>
           </div>
         </div>
         <ol id="go-race" class="tiles" aria-label="Race result"></ol>
+        <div class="trip">
+          <img src="./assets/visit-nepal.png" alt="Visit Nepal" draggable="false" />
+          <div><b id="go-trip"></b><span id="go-next"></span></div>
+        </div>
         <div id="go-unlocked" class="chips" aria-label="Achievements earned this run" hidden></div>
         <button id="go-rank" class="rank" type="button"></button>
         <button id="btn-revive" class="gold-btn" type="button"></button>
         <div class="btn-row">
-          <button id="btn-menu" class="ghost-btn" type="button">Menu</button>
-          <button id="btn-retry" class="play-btn" type="button">Play again</button>
+          <button id="btn-menu" class="ghost-btn" type="button" data-t="Menu">Menu</button>
+          <button id="btn-retry" class="play-btn" type="button" data-t="Play again">Play again</button>
         </div>
       </div>
     </section>
@@ -123,7 +129,7 @@
     <div id="modal-shop" class="overlay dim top" hidden>
       <div class="card" role="dialog" aria-modal="true" aria-labelledby="shop-title">
         <div class="shop-head">
-          <h2 id="shop-title">Carpets</h2>
+          <h2 id="shop-title" data-t="Carpets">Carpets</h2>
           <span class="bank">🥟 <b id="shop-bank">0</b></span>
           <button id="btn-close-shop" class="close-btn" type="button" aria-label="Close">&times;</button>
         </div>
@@ -134,7 +140,7 @@
     <div id="modal-awards" class="overlay dim top" hidden>
       <div class="card awards" role="dialog" aria-modal="true" aria-labelledby="awards-title">
         <div class="shop-head">
-          <h2 id="awards-title">Achievements</h2>
+          <h2 id="awards-title" data-t="Achievements">Achievements</h2>
           <span class="bank">🏆 <b id="awards-level">0</b></span>
           <button id="btn-close-awards" class="close-btn" type="button" aria-label="Close">&times;</button>
         </div>

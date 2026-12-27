@@ -28,6 +28,7 @@ import {
 } from './art.js';
 
 import { WORD } from './progress.js';
+import { gateTexture, grassMaterial, makeCouple, makeNature, makeStupa, makeWires, posterTexture } from './nepal.js';
 
 export const LANE_W = 2.6;
 export const HOVER_Y = 0.9;
@@ -51,11 +52,30 @@ const theme = (top, mid, horizon, sun, stars = 0) => ({
   stars,
 });
 
+// The route: one place every ZONE_LENGTH metres, then round again.
+// open: how much of the street gives way to trees and views
+export const ZONE_LENGTH = 350;
 export const ZONES = [
-  { name: 'Thamel Morning', ...theme('#2f68a8', '#8db4d3', '#e9dcc8', '#fff0d6') },
-  { name: 'Patan Golden Hour', ...theme('#3f5284', '#c98f74', '#f0bd86', '#ffc27d') },
-  { name: 'Pokhara Dusk', ...theme('#17203f', '#4a4a75', '#b67f86', '#c9b4e0', 0.8) },
-  { name: 'Everest Dawn', ...theme('#2a68a3', '#86b2cf', '#efd3cd', '#fff1e6') },
+  {
+    name: 'Kathmandu', nepali: 'काठमाडौं', fact: 'Temples, stupas and seven UNESCO monument zones', open: 0,
+    ...theme('#2f68a8', '#8db4d3', '#e9dcc8', '#fff0d6'),
+  },
+  {
+    name: 'Patan', nepali: 'पाटन', fact: 'The city of fine arts', open: 0,
+    ...theme('#3f5284', '#c98f74', '#f0bd86', '#ffc27d'),
+  },
+  {
+    name: 'Lumbini', nepali: 'लुम्बिनी', fact: 'Birthplace of Lord Buddha', open: 0.7,
+    ...theme('#4a7fb0', '#a9c4cf', '#f3dcb4', '#ffe6b8'),
+  },
+  {
+    name: 'Pokhara', nepali: 'पोखरा', fact: 'Phewa Lake, below the Annapurnas', open: 0.7, lake: true,
+    ...theme('#17203f', '#4a4a75', '#b67f86', '#c9b4e0', 0.8),
+  },
+  {
+    name: 'Sagarmatha', nepali: 'सगरमाथा', fact: 'Everest, the top of the world', open: 0.9, pines: true,
+    ...theme('#2a68a3', '#86b2cf', '#efd3cd', '#fff1e6'),
+  },
 ];
 
 const std = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -116,7 +136,7 @@ export class GameWorld {
         o.castShadow = o.receiveShadow = true;
       }
     });
-    for (const m of [this.runner, this.street]) m.castShadow = false;
+    for (const m of [this.runner, this.street, this.lake, ...this.verges]) m.castShadow = false;
     for (const m of this.ranges) m.castShadow = m.receiveShadow = false;
     this._refreshReflections();
     this.resize();
@@ -183,6 +203,21 @@ export class GameWorld {
     street.rotation.x = -Math.PI / 2;
     street.position.z = -65;
     this.scene.add(runner, street);
+
+    // Verges fade in where the city opens out, and Phewa Lake on the left in Pokhara
+    this.grassMat = grassMaterial();
+    this.grassMat.map.repeat.set(9, 18);
+    this.verges = [-1, 1].map((side) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(84, 170, 1, 60), this.grassMat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(side * 49.2, 0.02, -65);
+      return m;
+    });
+    this.lakeMat = new THREE.MeshPhysicalMaterial({ color: 0x2f5d73, roughness: 0.08, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0 });
+    this.lake = new THREE.Mesh(new THREE.PlaneGeometry(74, 170, 1, 60), this.lakeMat);
+    this.lake.rotation.x = -Math.PI / 2;
+    this.lake.position.set(-52, 0.05, -65);
+    this.scene.add(...this.verges, this.lake);
   }
 
   _buildStreet() {
@@ -216,45 +251,112 @@ export class GameWorld {
       }
     };
 
-    const place = (obj, z, span) => {
-      obj.userData = { z, span };
+    // views: optional function choosing what stands here, given the place on the route
+    const place = (obj, z, span, views) => {
+      obj.userData = { z, span, views };
       this.scene.add(obj);
       this.scenery.push(obj);
     };
 
+    const grove = makeNature();
+    const stupa = makeStupa();
     const count = 15;
     const step = 10;
     for (const side of [-1, 1]) {
       for (let i = 0; i < count; i++) {
         const g = new THREE.Group();
+        const z = -i * step + (side > 0 ? 4 : 0);
+        const trees = grove(i + (side > 0 ? 20 : 0), false);
+        const pines = grove(i + (side > 0 ? 20 : 0), true);
         if (i % 7 === 3) {
-          // Tiered temple
+          // Landmark: a tiered temple or a stupa, depending on the place
+          const temple = new THREE.Group();
           for (let t = 0; t < 3; t++) {
             const s = 1 - t * 0.26;
-            g.add(box(5 * s, 2.2, 5 * s, fronts[0].side, 0, 1.5 + t * 3.1, 0));
+            temple.add(box(5 * s, 2.2, 5 * s, fronts[0].side, 0, 1.5 + t * 3.1, 0));
             const roof = new THREE.Mesh(new THREE.ConeGeometry(5.4 * s, 1.7, 4), roofMat);
             roof.rotation.y = Math.PI / 4;
             roof.position.y = 3.3 + t * 3.1;
-            g.add(roof);
+            temple.add(roof);
           }
           const spire = new THREE.Mesh(new THREE.ConeGeometry(0.3, 2, 8), goldMat);
           spire.position.y = 11.3;
-          g.add(spire);
+          temple.add(spire);
+          temple.scale.setScalar(0.92);
+          const dome = stupa.clone();
+          g.add(temple, dome);
           g.position.x = side * 12.4;
-          g.scale.setScalar(0.92);
-        } else {
-          const h = 7 + ((i * 7 + (side > 0 ? 3 : 0)) % 5) * 1.1;
-          const m = fronts[(i * 2 + (side > 0 ? 1 : 0)) % fronts.length];
-          const mats = [m.side, m.side, m.side, m.side, m.front, m.side];
-          mats[side > 0 ? 1 : 0] = m.front;
-          g.add(box(6, h, 8.8, mats, 0, h / 2, 0), box(7.6, 0.5, 9.6, roofMat, 0, h + 0.2, 0));
-          g.add(box(5, 0.9, 7, woodMat, 0, h + 0.8, 0));
-          if (i % 7 === 1) showroom(g, side);
-          g.position.x = side * 10.6;
+          place(g, z, count * step, (zone) => {
+            temple.visible = zone.name === 'Patan' || (zone.name === 'Kathmandu' && i > 7);
+            dome.visible = !temple.visible;
+          });
+          continue;
         }
-        place(g, -i * step + (side > 0 ? 4 : 0), count * step);
+        const h = 7 + ((i * 7 + (side > 0 ? 3 : 0)) % 5) * 1.1;
+        const m = fronts[(i * 2 + (side > 0 ? 1 : 0)) % fronts.length];
+        const mats = [m.side, m.side, m.side, m.side, m.front, m.side];
+        mats[side > 0 ? 1 : 0] = m.front;
+        const house = new THREE.Group();
+        house.add(box(6, h, 8.8, mats, 0, h / 2, 0), box(7.6, 0.5, 9.6, roofMat, 0, h + 0.2, 0), box(5, 0.9, 7, woodMat, 0, h + 0.8, 0));
+        const shop = i % 7 === 1;
+        if (shop) showroom(house, side);
+        g.add(house, trees, pines);
+        g.position.x = side * 10.6;
+        const rank = ((i * 5 + (side > 0 ? 2 : 0)) % 11) / 11;
+        place(g, z, count * step, (zone) => {
+          house.visible = shop || (rank >= zone.open && !(zone.lake && side < 0));
+          trees.visible = !house.visible && !zone.pines;
+          pines.visible = !house.visible && !!zone.pines;
+        });
       }
     }
+
+    // Street wires in the two old cities
+    for (let i = 0; i < 6; i++) {
+      const wires = makeWires(1);
+      const g = new THREE.Group();
+      g.add(wires);
+      place(g, -i * 25 - 1, 150, (zone) => (wires.visible = zone.open === 0));
+    }
+
+    // Couples greeting travellers from the roadside
+    const couple = makeCouple();
+    for (let i = 0; i < 4; i++) {
+      const g = couple.clone();
+      const side = i % 2 ? 1 : -1;
+      g.position.x = side * 5.5;
+      g.rotation.y = -side * 0.45;
+      place(g, -i * 37 - 14, 150);
+      g.userData.far = 65; // too small to see beyond this, so don't draw them
+    }
+
+    // Visit Nepal and Gaurav Garchu notice boards
+    this.posterMats = [0, 1].map(() => new THREE.MeshBasicMaterial({ map: posterTexture(null) }));
+    // Halfway between banner poles, so nothing stands in front of the logos
+    for (const [i, z] of [-20.5, -70.5, -95.5, -145.5].entries()) {
+      const g = new THREE.Group();
+      const side = i % 2 ? -1 : 1;
+      const back = woodMat;
+      g.add(box(2.9, 2.9, 0.14, [back, back, back, back, this.posterMats[i % 2], back], 0, 3, 0), box(3.3, 0.16, 0.7, roofMat, 0, 4.55, 0.1));
+      for (const x of [-1.2, 1.2]) g.add(box(0.14, 4.5, 0.14, woodMat, x, 2.25, -0.12));
+      g.position.x = side * 6.3;
+      g.rotation.y = -side * 0.22;
+      place(g, z, 150);
+    }
+
+    // Gateway into the next place, set by distance rather than looping
+    this.gate = new THREE.Group();
+    this.gateMat = new THREE.MeshBasicMaterial({ map: gateTexture('', '') });
+    for (const x of [-5.6, 5.6]) {
+      this.gate.add(box(1.1, 6.4, 1.1, fronts[0].side, x, 3.2, 0), box(1.4, 0.3, 1.4, woodMat, x, 6.5, 0));
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1, 4), roofMat);
+      cap.rotation.y = Math.PI / 4;
+      cap.position.set(x, 8.95, 0);
+      this.gate.add(cap);
+    }
+    this.gate.add(box(12.6, 0.35, 1.2, woodMat, 0, 6.3, 0), box(10, 2.26, 0.4, [woodMat, woodMat, woodMat, woodMat, this.gateMat, woodMat], 0, 7.6, 0));
+    this.gate.add(box(12.8, 0.3, 1.8, roofMat, 0, 8.85, 0));
+    this.scene.add(this.gate);
 
     // Prestige banners on poles
     for (let i = 0; i < 12; i++) {
@@ -429,9 +531,9 @@ export class GameWorld {
     const cap = std(0xffffff, 0.8, { map: createSpiralCapTexture() });
     const sign = new THREE.MeshBasicMaterial({ map: createDuckSignTexture() });
     const marigold = [std(0xff8a1f, 0.9), std(0xffc52e, 0.9)];
-    const trucks = ['#2b5f4c', '#2c4f78', '#94402c'].map((c) => ({
+    const trucks = [['#2b5f4c', 'HORN PLEASE'], ['#2c4f78', 'नेपाल घुमौं'], ['#94402c', 'VISIT NEPAL']].map(([c, text]) => ({
       side: std(c, 0.38, { metalness: 0.35 }),
-      back: std(0xffffff, 0.6, { map: createTruckTexture(c) }),
+      back: std(0xffffff, 0.6, { map: createTruckTexture(c, text) }),
     }));
     this.deliveryMat = std(0xffffff, 0.6, { map: createDeliveryTexture() });
     trucks.push({ side: std(BRAND.navyHex, 0.38, { metalness: 0.35 }), back: this.deliveryMat });
@@ -666,6 +768,14 @@ export class GameWorld {
     if (this.rivalList) this.setRivals(this.rivalList);
   }
 
+  setPosters(images) {
+    images.forEach((img, i) => {
+      if (!img) return;
+      this.posterMats[i].map.dispose();
+      this.posterMats[i].map = posterTexture(img);
+    });
+  }
+
   setSkin(skin) {
     this.skin = skin;
     this._weaveHero();
@@ -699,12 +809,37 @@ export class GameWorld {
     this.streetMat.map.offset.y = (this.streetMat.map.offset.y + moved / 5) % 1;
     this.streetMat.normalMap.offset.y = this.streetMat.map.offset.y;
 
+    // A new run starts back in the first place, so redress the whole street
+    const redress = this.lastDist === undefined || s.dist < this.lastDist;
+    this.lastDist = s.dist;
+    const placeAt = (d) => ZONES[Math.floor(Math.max(0, d) / ZONE_LENGTH) % ZONES.length];
     for (const o of this.scenery) {
       const u = o.userData;
       u.z += moved;
-      if (u.z > 14) u.z -= u.span;
+      const wrapped = u.z > 14;
+      if (wrapped) u.z -= u.span;
       o.position.z = u.z;
+      if (u.far) o.visible = u.z > -u.far;
+      if (u.views && (wrapped || redress)) u.views(placeAt(s.dist - u.z));
     }
+    const border = Math.max(1, Math.ceil((s.dist - 12) / ZONE_LENGTH));
+    if (border !== this.border) {
+      this.border = border;
+      const next = ZONES[border % ZONES.length];
+      this.gateMat.map.dispose();
+      this.gateMat.map = gateTexture(next.nepali, next.name);
+    }
+    this.gate.position.z = s.dist - border * ZONE_LENGTH;
+    this.gate.visible = this.gate.position.z > -VIEW;
+
+    // Look a little ahead so the ground changes as the new place comes into view
+    const near = placeAt(s.dist + 45);
+    const fade = Math.min(1, dt * 1.6);
+    this.grassMat.opacity += ((near.open ? 1 : 0) - this.grassMat.opacity) * fade;
+    this.lakeMat.opacity += ((near.lake ? 0.94 : 0) - this.lakeMat.opacity) * fade;
+    for (const m of this.verges) m.visible = this.grassMat.opacity > 0.01;
+    this.lake.visible = this.lakeMat.opacity > 0.01;
+    this.grassMat.map.offset.y = (this.grassMat.map.offset.y + (moved * 18) / 170) % 2;
     this.blimp.position.set(Math.sin(t * 0.07) * 24, 25 + Math.sin(t * 0.5), -88);
 
     // Blend towards the current zone's sky

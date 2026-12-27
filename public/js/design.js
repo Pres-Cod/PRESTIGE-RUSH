@@ -1,5 +1,7 @@
 // The carpet a player designs during a run: six choices, drawn at any size.
 
+import { t } from './i18n.js';
+
 export const DESIGN_STEPS = [
   { key: 'field', ask: 'Pick your colour', options: [
     { id: '#8e1f2b', name: 'Crimson' }, { id: '#1e2c4c', name: 'Royal Navy' }, { id: '#14543f', name: 'Emerald' },
@@ -27,7 +29,7 @@ export const plainDesign = (skin) => ({ field: skin.primary, accent: skin.trim, 
 
 export function designName(design) {
   const label = (i) => DESIGN_STEPS[i].options.find((o) => o.id === design[DESIGN_STEPS[i].key])?.name;
-  return `${label(0) || 'Prestige'} ${label(2) || 'Classic'}`;
+  return `${t(label(0) || 'Prestige')} ${t(label(2) || 'Classic')}`;
 }
 
 const DESIGN_IVORY = '#f6eeda';

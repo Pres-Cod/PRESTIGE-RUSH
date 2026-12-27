@@ -458,7 +458,7 @@ export function createRunnerTexture(prestigeImg = null) {
 }
 
 // Painted back panel of a decorated Nepali goods truck
-export function createTruckTexture(base) {
+export function createTruckTexture(base, text) {
   const c = makeCanvas(256, 256);
   const ctx = c.getContext('2d');
   ctx.fillStyle = base;
@@ -486,7 +486,7 @@ export function createTruckTexture(base) {
   ctx.font = '900 30px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('HORN PLEASE', 128, 165, 196);
+  ctx.fillText(text, 128, 165, 196);
   for (let i = 0; i < 12; i++) {
     ctx.fillStyle = i % 2 ? '#111' : '#ffd34d';
     ctx.fillRect(16 + i * 19, 204, 19, 24);
@@ -628,6 +628,11 @@ export function createDuckSignTexture() {
     ctx.stroke();
   }
   return finish(c);
+}
+
+// The two Nepal campaign logos, in the order the boards use them
+export function loadPosters() {
+  return Promise.all([loadImg('./assets/visit-nepal.png'), loadImg('./assets/gaurav-nepali.png')]);
 }
 
 export function loadLogo() {
