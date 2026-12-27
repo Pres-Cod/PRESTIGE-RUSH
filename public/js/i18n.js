@@ -17,13 +17,11 @@ const NEPALI = {
   'Phewa Lake, below the Annapurnas': 'अन्नपूर्णको काखमा फेवाताल',
   'Everest, the top of the world': 'संसारको सर्वोच्च शिखर',
   'Welcome to {place}': '{place}मा स्वागत छ',
-
   // Playing
   You: 'तपाईं', Maya: 'माया', Raju: 'राजु', out: 'बाहिर', '{n} m': '{n} मि.', 'Go!': 'जाऔं!',
   'Swipe or use ← → to change lanes': 'लेन बदल्न स्वाइप गर्नुहोस् वा ← → थिच्नुहोस्',
   'Swipe up or ↑ to jump': 'उफ्रन माथि स्वाइप वा ↑', 'Swipe down or ↓ to duck': 'निहुरन तल स्वाइप वा ↓',
   'Race Maya and Raju. You have {n} tries!': 'माया र राजुसँग दौड। तपाईंसँग {n} मौका छन्!',
-  '{name} crashed out!': '{name} दौडबाट बाहिर!', 'Both rivals are out. Keep flying!': 'दुवै प्रतिद्वन्द्वी बाहिर। उडिरहनुहोस्!',
   'Last try!': 'अन्तिम मौका!', '{n} tries left': '{n} मौका बाँकी',
   'SMASH! +50': 'ड्याम्म! +५०', 'Careful!': 'होसियार!', 'Shield saved you!': 'ढालले बचायो!',
   'Chiya Turbo!': 'चिया टर्बो!', 'Momo Magnet!': 'मम चुम्बक!', 'Shield Up!': 'ढाल तयार!', 'Double Score!': 'दोब्बर अंक!',
@@ -35,7 +33,6 @@ const NEPALI = {
   'You won the race!': 'तपाईंले दौड जित्नुभयो!', '{place} place': '{place} स्थान', '1st': 'पहिलो', '2nd': 'दोस्रो', '3rd': 'तेस्रो',
   'New personal best. Dami!': 'नयाँ व्यक्तिगत कीर्तिमान। दामी!', 'Ek choti feri!': 'एक चोटि फेरि!', 'So close, dai!': 'झन्डै पुगेको थियो!',
   'Chiya break, then rematch.': 'चिया खाऔं, अनि फेरि दौडौं।', 'One more run?': 'अझै एक उडान?',
-
   'Next letter {c} · +{n} 🥟': 'अर्को अक्षर {c} · +{n} 🥟', 'PRESTIGE complete': 'PRESTIGE पूरा',
   // Ranks
   '{n} to {rank}': '{rank} हुन {n} बाँकी', 'Top rank': 'सर्वोच्च दर्जा',
@@ -64,9 +61,6 @@ const NEPALI = {
   'Got any momos?': 'मम छ?',
   'Do a flip!': 'एक पल्टी मार!',
   'Thanks for the momo!': 'ममको लागि धन्यवाद!',
-  'Eat my dust!': 'मेरो धुलो खाऊ!',
-  'My grandma flies faster!': 'मेरी हजुरआमा छिटो उड्नुहुन्छ!',
-  'See you at the momo shop!': 'मम पसलमा भेटौंला!',
   'A cow stopped you. She did not even notice.': 'गाईले रोक्यो। उसलाई थाहै भएन।',
   'You hugged a truck. The truck was not ready.': 'तपाईंले गाडीलाई अँगालो हाल्नुभयो। गाडी तयार थिएन।',
   'The dog says sorry. (He is not sorry.)': 'कुकुरले माफी माग्यो। (मनैदेखि होइन।)',

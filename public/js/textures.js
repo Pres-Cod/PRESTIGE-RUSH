@@ -502,22 +502,6 @@ export function createLetterTexture(letter) {
   return finish(c);
 }
 
-// Floating name tag for a rival
-export function createNameTexture(name, colour) {
-  const c = makeCanvas(256, 80);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.roundRect(4, 4, 248, 72, 20);
-  ctx.fill();
-  ctx.fillStyle = BRAND.ivory;
-  ctx.font = 'bold 44px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(name, 128, 42, 230);
-  return finish(c);
-}
-
 // Wide sign for the street arch and the showroom fronts
 export function createArchTexture(prestigeImg = null) {
   const w = 2048;

@@ -7,7 +7,6 @@ import {
   createDhakaTexture,
   createHeroCarpetTexture,
   createLetterTexture,
-  createNameTexture,
   createPrestigeBannerTexture,
   createRunnerTexture,
 } from './textures.js';
@@ -15,7 +14,6 @@ import { hasPhoto, photoMaterial } from './photos.js';
 import { LIGHT, runSteps } from './device.js';
 import { Lens } from './lens.js';
 import { garment, taper, lump, personHead } from './people.js';
-import { paintCarpet, plainDesign } from './design.js';
 import {
   brickMaterial,
   carpetMaterial,
@@ -663,8 +661,6 @@ export class GameWorld {
     this.rider.position.set(0, 0.03, -0.42);
     this.heroBody.add(this.rider);
 
-    this._buildRivals();
-
     this.shadow = new THREE.Mesh(
       new THREE.CircleGeometry(1, 24),
       new THREE.MeshBasicMaterial({ color: 0x05080f, transparent: true, opacity: 0.22, depthWrite: false })
@@ -684,51 +680,6 @@ export class GameWorld {
     );
     this.magnetRing.rotation.x = Math.PI / 2;
     this.hero.add(this.magnetRing);
-  }
-
-  // Rivals reuse the hero's model, with their own carpet, kurta and name tag
-  _buildRivals() {
-    this.rivals = [0, 1].map(() => {
-      const top = carpetMaterial(createHeroCarpetTexture(this.skin), 14, 10);
-      const side = this.carpetSide.clone();
-      const kurta = this.kurta.clone();
-      const swap = new Map([[this.carpetTop, top], [this.carpetSide, side], [this.kurta, kurta]]);
-      // See-through, so a rival never hides the road. Each has its own copy of every material.
-      const own = (m) => {
-        if (!swap.has(m)) swap.set(m, m.clone());
-        const ghost = swap.get(m);
-        ghost.transparent = true;
-        ghost.opacity = 0.5;
-        return ghost;
-      };
-      const body = this.heroBody.clone();
-      body.traverse((o) => {
-        if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
-      });
-      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0.8, depthWrite: false }));
-      tag.scale.set(1.7, 0.53, 1);
-      tag.position.y = 1.75;
-      const group = new THREE.Group();
-      group.add(body, tag);
-      group.visible = false;
-      this.scene.add(group);
-      return { group, body, tag, top, side, kurta, rider: body.children[body.children.length - 1] };
-    });
-  }
-
-  setRivals(list) {
-    this.rivalList = list;
-    list.forEach(({ name, skin }, i) => {
-      const r = this.rivals[i];
-      r.top.map.dispose();
-      // Rivals fly solid colours; only your carpet is ivory at the start
-      r.top.map = this._weave(plainDesign(skin));
-      r.side.color.set(skin.accent);
-      r.kurta.color.set(skin.accent);
-      r.tag.material.map?.dispose();
-      r.tag.material.map = createNameTexture(name, skin.primary);
-      r.tag.material.needsUpdate = true;
-    });
   }
 
   * _buildObstacles() {
@@ -763,7 +714,7 @@ export class GameWorld {
     this.pools[type].push(mesh);
   }
 
-  // Phones: a soft patch of shade under each obstacle and rival instead of true shadows
+  // Phones: a soft patch of shade under each obstacle instead of true shadows
   _groundShade(s) {
     if (!this.patches) {
       const spot = document.createElement('canvas');
@@ -867,17 +818,6 @@ export class GameWorld {
     this.carpetTop.map = createHeroCarpetTexture(this.skin, this.logo);
   }
 
-  _weave(design) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 700;
-    canvas.height = 512;
-    paintCarpet(canvas.getContext('2d'), 700, 512, design, this.logo);
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 4;
-    return map;
-  }
-
   _buildParticles() {
     const geo = new THREE.OctahedronGeometry(0.12, 0);
     this.particles = Array.from({ length: 90 }, () => {
@@ -927,7 +867,6 @@ export class GameWorld {
     swap(this.archMat, createArchTexture(img));
     swap(this.deliveryMat, createDeliveryTexture(img));
     this.setSkin(this.skin);
-    if (this.rivalList) this.setRivals(this.rivalList);
   }
 
   setPosters(images) {
@@ -1156,18 +1095,6 @@ export class GameWorld {
     this.bubble.material.opacity = s.safe ? 0.14 + Math.sin(t * 22) * 0.1 : 0.24;
     this.magnetRing.visible = s.magnet;
     this.magnetRing.scale.setScalar(1 + Math.sin(t * 9) * 0.12);
-
-    this.rivals.forEach((r, i) => {
-      const b = s.rivals[i];
-      const z = b ? s.dist - b.dist : 0;
-      // Hidden once level with the camera, or beyond the haze
-      r.group.visible = !!b && z < 5 && z > -VIEW;
-      if (!r.group.visible) return;
-      r.group.position.set(b.x, b.y + Math.sin(t * 4 + i * 2) * 0.05, z);
-      r.body.rotation.set(b.out ? -0.5 : Math.max(-0.3, Math.min(0.35, b.vy * 0.025)), -b.lean * 0.25, b.out ? 2.6 : -b.lean * 0.42);
-      r.rider.rotation.set(-b.vy * 0.018 + Math.sin(t * 2 + i) * 0.02, -b.lean * 0.2, b.lean * 0.24 + Math.sin(t * 1.6 + i * 3) * 0.025);
-      r.rider.scale.y += ((b.ducking ? 0.5 : 1) - r.rider.scale.y) * Math.min(1, dt * 22);
-    });
 
     for (const o of s.obstacles) {
       const u = o.mesh.userData;

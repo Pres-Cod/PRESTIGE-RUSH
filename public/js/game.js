@@ -16,7 +16,7 @@ import {
   trackAchievement,
   trackMission,
 } from './progress.js';
-import { RIVALS, makeRivals, stepRival } from './rivals.js';
+import { makeRivals, stepRival } from './rivals.js';
 import { getLang, num, setLang, t, translatePage } from './i18n.js';
 import { ANIMALS, VEHICLES } from './obstacles.js';
 import { BRAND, loadLogo, loadPosters } from './textures.js';
@@ -57,14 +57,13 @@ const MODALS = ['modal-shop', 'modal-awards'];
 const CLOSE_LINES = ['Dhanai bachyo!', 'Khatra!', 'Close call!', 'Babal move!'];
 // What a driver shouts out of the window when you cut past: change it here and in i18n.js
 const DRIVER_SHOUT = 'Oi, dekhdainas?!';
-// Things the animals think as you skim past, and what the rivals call out: translated in i18n.js
+// Things the animals think as you skim past: translated in i18n.js
 const QUIPS = {
   cow: ['Moo? This is my road.', "Slow down, I'm on lunch break."],
   dog: ['Woof! Nice carpet!', 'Take me with you!'],
   monkey: ['Got any momos?', 'Do a flip!'],
   langur: ['Got any momos?', 'Do a flip!'],
 };
-const BANTER = ['Eat my dust!', 'My grandma flies faster!', 'See you at the momo shop!'];
 // The end screen teases you about whatever you flew into
 const TEASE = {
   cow: 'A cow stopped you. She did not even notice.',
@@ -237,7 +236,7 @@ class CarpetRush {
       nextRow: 48, nextPower: 150, rows: 0, openLane: 0,
       tries: TRIES, steered: false, stay: false,
       rivals: [], result: null,
-      nextPinch: 0, nextBanter: 0, crashedInto: '',
+      nextPinch: 0, crashedInto: '',
       letter: null, nextLetter: 60, crashLeft: 0, overFor: 0,
     });
   }
@@ -246,8 +245,6 @@ class CarpetRush {
     this._reset();
     this.state = 'playing';
     this.rivals = makeRivals(this.progress.bestDistance);
-    // A rival never flies the player's own carpet
-    this.world.setRivals(RIVALS.map((r) => ({ name: t(r.name), skin: getSkin(r.skins.find((id) => id !== this.progress.skin)) })));
     this.tutorial = this.progress.runs === 0;
     this._show('hud');
     this._syncHud(true);
@@ -513,7 +510,6 @@ class CarpetRush {
     if (this.state !== 'playing') return;
     this._pickups(dt);
     this._letters();
-    this._banter();
 
     this._mission('distance', Math.floor(this.dist));
     this._achieve('score', Math.floor(this.score));
@@ -527,14 +523,10 @@ class CarpetRush {
     }
   }
 
+  // The rivals race out of sight: only the list in the corner shows them, so nothing distracts from the road
   _stepRivals(dt) {
     const run = { dist: this.dist, lane: this.lane, cruise: this._cruise(this.dist), obstacles: this.obstacles, rivals: this.rivals };
-    for (const b of this.rivals) {
-      if (!stepRival(b, dt, run)) continue;
-      if (Math.abs(b.dist - this.dist) < 60) this.world.burst(b.x, b.y, this.dist - b.dist, 16, BRAND.crimsonHex, 7);
-      const left = this.rivals.some((r) => !r.out);
-      this._hint(left ? t('{name} crashed out!', { name: t(b.name) }) : t('Both rivals are out. Keep flying!'), 2200);
-    }
+    for (const b of this.rivals) stepRival(b, dt, run);
   }
 
   // Everyone in the race, furthest first
@@ -843,18 +835,6 @@ class CarpetRush {
     return true;
   }
 
-  // Whoever has just gone past has something to say about it
-  _banter() {
-    for (const b of this.rivals) {
-      const ahead = b.dist > this.dist;
-      if (b.wasAhead === false && ahead && !b.out && this.dist > 60 && this.dist > this.nextBanter) {
-        this.nextBanter = this.dist + 200;
-        this._say(`${t(b.name)}: ${t(pick(BANTER))}`, b.x, 3, -3);
-      }
-      b.wasAhead = ahead;
-    }
-  }
-
   _nextToast() {
     if (this.toastBusy || !this.toasts.length) return;
     this.toastBusy = true;
@@ -1060,7 +1040,6 @@ class CarpetRush {
       obstacles: this.obstacles,
       momos: this.momos,
       power: this.power,
-      rivals: this.rivals,
       letter: this.letter,
     });
   }

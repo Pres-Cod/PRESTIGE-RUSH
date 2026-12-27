@@ -966,13 +966,11 @@ const NEPALI = {
   'Phewa Lake, below the Annapurnas': 'अन्नपूर्णको काखमा फेवाताल',
   'Everest, the top of the world': 'संसारको सर्वोच्च शिखर',
   'Welcome to {place}': '{place}मा स्वागत छ',
-
   // Playing
   You: 'तपाईं', Maya: 'माया', Raju: 'राजु', out: 'बाहिर', '{n} m': '{n} मि.', 'Go!': 'जाऔं!',
   'Swipe or use ← → to change lanes': 'लेन बदल्न स्वाइप गर्नुहोस् वा ← → थिच्नुहोस्',
   'Swipe up or ↑ to jump': 'उफ्रन माथि स्वाइप वा ↑', 'Swipe down or ↓ to duck': 'निहुरन तल स्वाइप वा ↓',
   'Race Maya and Raju. You have {n} tries!': 'माया र राजुसँग दौड। तपाईंसँग {n} मौका छन्!',
-  '{name} crashed out!': '{name} दौडबाट बाहिर!', 'Both rivals are out. Keep flying!': 'दुवै प्रतिद्वन्द्वी बाहिर। उडिरहनुहोस्!',
   'Last try!': 'अन्तिम मौका!', '{n} tries left': '{n} मौका बाँकी',
   'SMASH! +50': 'ड्याम्म! +५०', 'Careful!': 'होसियार!', 'Shield saved you!': 'ढालले बचायो!',
   'Chiya Turbo!': 'चिया टर्बो!', 'Momo Magnet!': 'मम चुम्बक!', 'Shield Up!': 'ढाल तयार!', 'Double Score!': 'दोब्बर अंक!',
@@ -984,7 +982,6 @@ const NEPALI = {
   'You won the race!': 'तपाईंले दौड जित्नुभयो!', '{place} place': '{place} स्थान', '1st': 'पहिलो', '2nd': 'दोस्रो', '3rd': 'तेस्रो',
   'New personal best. Dami!': 'नयाँ व्यक्तिगत कीर्तिमान। दामी!', 'Ek choti feri!': 'एक चोटि फेरि!', 'So close, dai!': 'झन्डै पुगेको थियो!',
   'Chiya break, then rematch.': 'चिया खाऔं, अनि फेरि दौडौं।', 'One more run?': 'अझै एक उडान?',
-
   'Next letter {c} · +{n} 🥟': 'अर्को अक्षर {c} · +{n} 🥟', 'PRESTIGE complete': 'PRESTIGE पूरा',
   // Ranks
   '{n} to {rank}': '{rank} हुन {n} बाँकी', 'Top rank': 'सर्वोच्च दर्जा',
@@ -1013,9 +1010,6 @@ const NEPALI = {
   'Got any momos?': 'मम छ?',
   'Do a flip!': 'एक पल्टी मार!',
   'Thanks for the momo!': 'ममको लागि धन्यवाद!',
-  'Eat my dust!': 'मेरो धुलो खाऊ!',
-  'My grandma flies faster!': 'मेरी हजुरआमा छिटो उड्नुहुन्छ!',
-  'See you at the momo shop!': 'मम पसलमा भेटौंला!',
   'A cow stopped you. She did not even notice.': 'गाईले रोक्यो। उसलाई थाहै भएन।',
   'You hugged a truck. The truck was not ready.': 'तपाईंले गाडीलाई अँगालो हाल्नुभयो। गाडी तयार थिएन।',
   'The dog says sorry. (He is not sorry.)': 'कुकुरले माफी माग्यो। (मनैदेखि होइन।)',
@@ -1064,202 +1058,6 @@ function translatePage() {
     el.dataset.label ??= el.getAttribute('aria-label');
     if (NEPALI[el.dataset.label]) el.setAttribute('aria-label', t(el.dataset.label));
   }
-}
-
-// Carpet designs made of six parts, drawn at any size.
-
-const plainDesign = (skin) => ({ field: skin.primary, accent: skin.trim, border: '', centre: '', pattern: '', corner: '' });
-
-const DESIGN_IVORY = '#f6eeda';
-
-function paintCarpet(ctx, w, h, design, logo) {
-  const u = Math.min(w, h) / 100; // all sizes are in hundredths of the short side
-  const { field, accent } = design;
-  const deep = '#141b30';
-  const cx = w / 2;
-  const cy = h / 2;
-  const at = (x, y, turn, draw) => {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(turn);
-    draw();
-    ctx.restore();
-  };
-  const poly = (colour, ...pts) => {
-    ctx.fillStyle = colour;
-    ctx.beginPath();
-    pts.forEach(([x, y]) => ctx.lineTo(x, y));
-    ctx.fill();
-  };
-  const disc = (x, y, r, colour) => {
-    ctx.fillStyle = colour;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  // A ring of pointed petals
-  const petals = (x, y, count, inner, outer, width, colour, offset = 0) => {
-    for (let k = 0; k < count; k++) {
-      at(x, y, ((k + offset) / count) * Math.PI * 2, () => {
-        ctx.fillStyle = colour;
-        ctx.beginPath();
-        ctx.moveTo(0, -inner);
-        ctx.quadraticCurveTo(width, -(inner + outer) / 2, 0, -outer);
-        ctx.quadraticCurveTo(-width, -(inner + outer) / 2, 0, -inner);
-        ctx.fill();
-      });
-    }
-  };
-  const star = (x, y, points, outer, inner, colour) =>
-    at(x, y, 0, () => {
-      poly(colour, ...Array.from({ length: points * 2 }, (_, k) => {
-        const r = k % 2 ? inner : outer;
-        const a = (k / points) * Math.PI;
-        return [Math.sin(a) * r, -Math.cos(a) * r];
-      }));
-    });
-  const gem = (x, y, r, colour) => poly(colour, [x, y - r], [x + r, y], [x, y + r], [x - r, y]);
-
-  // Bands from the edge inwards: accent, deep, ivory border, accent line, field
-  for (const [inset, colour] of [[0, accent], [2, deep], [5, DESIGN_IVORY], [15, accent], [16.5, field]]) {
-    ctx.fillStyle = colour;
-    ctx.fillRect(inset * u, inset * u, w - inset * 2 * u, h - inset * 2 * u);
-  }
-
-  const edge = 16.5 * u;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(edge, edge, w - edge * 2, h - edge * 2);
-  ctx.clip();
-  ctx.globalAlpha = 0.5;
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 0.7 * u;
-  const cell = 14 * u;
-  const cols = Math.ceil(w / cell / 2) + 1;
-  const rows = Math.ceil(h / cell / 2) + 1;
-  for (let r = -rows; r <= rows; r++) {
-    for (let c = -cols; c <= cols; c++) {
-      const x = cx + c * cell;
-      const y = cy + r * cell;
-      const odd = (r + c) & 1;
-      if (design.pattern === 'lattice') {
-        if (odd) continue;
-        ctx.beginPath();
-        for (const [px, py] of [[0, -1], [1, 0], [0, 1], [-1, 0], [0, -1]]) ctx.lineTo(x + px * cell, y + py * cell);
-        ctx.stroke();
-        gem(x, y, 1.6 * u, accent);
-      } else if (design.pattern === 'blossom' && !odd) {
-        petals(x, y, 6, 1 * u, 5.5 * u, 2.4 * u, accent);
-        disc(x, y, 1.1 * u, DESIGN_IVORY);
-      } else if (design.pattern === 'stars') {
-        star(x, y, odd ? 4 : 8, (odd ? 2.4 : 4.4) * u, (odd ? 0.8 : 2) * u, odd ? DESIGN_IVORY : accent);
-      } else if (design.pattern === 'waves') {
-        for (const s of [6.4, 4.2, 2]) {
-          ctx.beginPath();
-          ctx.arc(x + (r & 1 ? cell / 2 : 0), y + cell / 2, s * u, Math.PI, 0);
-          ctx.stroke();
-        }
-      }
-    }
-  }
-  ctx.restore();
-
-  // The border motif repeats a whole number of times along each side
-  if (design.border) {
-    const motif = () => {
-      if (design.border === 'teeth') {
-        poly(field, [-3.4 * u, 3.4 * u], [0, -3.4 * u], [3.4 * u, 3.4 * u]);
-        disc(0, 1.4 * u, 0.9 * u, accent);
-      } else if (design.border === 'petals') {
-        petals(0, 3.6 * u, 1, 0, 7.4 * u, 3.4 * u, field);
-        for (const a of [-0.85, 0.85]) at(0, 3.6 * u, a, () => petals(0, 0, 1, 0, 5 * u, 2 * u, accent));
-      } else if (design.border === 'steps') {
-        ctx.fillStyle = field;
-        for (const [sw, sy] of [[6.6, 1.2], [4.2, -1], [1.8, -3.2]]) ctx.fillRect((-sw / 2) * u, sy * u, sw * u, 2.3 * u);
-      } else {
-        disc(0, 0, 3 * u, field);
-        disc(0, 0, 1.5 * u, accent);
-      }
-    };
-    const run = (length, place) => {
-      const n = Math.max(3, Math.round(length / (8 * u)));
-      for (let k = 0; k < n; k++) place(((k + 0.5) / n - 0.5) * length);
-    };
-    const mid = 10 * u;
-    run(w - 30 * u, (d) => {
-      at(cx + d, mid, 0, motif);
-      at(cx + d, h - mid, Math.PI, motif);
-    });
-    run(h - 30 * u, (d) => {
-      at(mid, cy + d, -Math.PI / 2, motif);
-      at(w - mid, cy + d, Math.PI / 2, motif);
-    });
-    for (const x of [mid, w - mid]) for (const y of [mid, h - mid]) star(x, y, 8, 4.2 * u, 2.2 * u, field);
-  }
-
-  const corners = [[edge, edge, 0], [w - edge, edge, 1], [w - edge, h - edge, 2], [edge, h - edge, 3]];
-  if (design.corner) {
-    for (const [x, y, q] of corners) {
-      at(x, y, (q * Math.PI) / 2, () => {
-        if (design.corner === 'fan') {
-          for (const [r, colour] of [[17, accent], [15, deep], [12.5, DESIGN_IVORY], [10, accent], [7.5, field]]) {
-            ctx.fillStyle = colour;
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.arc(0, 0, r * u, 0, Math.PI / 2);
-            ctx.fill();
-          }
-        } else if (design.corner === 'flower') {
-          poly(deep, [0, 0], [19 * u, 0], [0, 19 * u]);
-          petals(7 * u, 7 * u, 8, 1.4 * u, 7 * u, 2.6 * u, DESIGN_IVORY);
-          disc(7 * u, 7 * u, 2 * u, accent);
-        } else {
-          gem(8.5 * u, 8.5 * u, 8 * u, accent);
-          gem(8.5 * u, 8.5 * u, 6 * u, deep);
-          gem(8.5 * u, 8.5 * u, 3.4 * u, DESIGN_IVORY);
-        }
-      });
-    }
-  }
-
-  if (design.centre) {
-    if (design.centre === 'diamond') {
-      for (const [r, colour] of [[27, accent], [25, deep], [20.5, DESIGN_IVORY], [18.5, field], [11, accent]]) gem(cx, cy, r * u, colour);
-      star(cx, cy, 8, 9 * u, 4 * u, DESIGN_IVORY);
-    } else {
-      disc(cx, cy, 25 * u, accent);
-      disc(cx, cy, 23.4 * u, deep);
-      if (design.centre === 'lotus') {
-        petals(cx, cy, 12, 4 * u, 22 * u, 6 * u, accent, 0.5);
-        petals(cx, cy, 12, 3 * u, 19 * u, 5.4 * u, DESIGN_IVORY);
-        petals(cx, cy, 8, 2 * u, 12 * u, 4.6 * u, field, 0.5);
-      } else if (design.centre === 'sun') {
-        star(cx, cy, 16, 22 * u, 14 * u, accent);
-        star(cx, cy, 16, 17 * u, 11 * u, DESIGN_IVORY);
-        disc(cx, cy, 9.5 * u, field);
-      } else {
-        for (let k = 0; k < 16; k++) disc(cx + Math.sin((k / 8) * Math.PI) * 20 * u, cy + Math.cos((k / 8) * Math.PI) * 20 * u, 2 * u, accent);
-        petals(cx, cy, 16, 9 * u, 18 * u, 3 * u, DESIGN_IVORY);
-        disc(cx, cy, 10.5 * u, accent);
-        petals(cx, cy, 8, 1 * u, 9.5 * u, 4 * u, field);
-      }
-      disc(cx, cy, 3.4 * u, accent);
-    }
-  }
-
-  // Woven maker's label
-  if (logo) {
-    const lw = 30 * u;
-    const lh = lw * (logo.height / logo.width);
-    ctx.fillStyle = DESIGN_IVORY;
-    ctx.fillRect(cx - lw / 2 - 2 * u, h - 15 * u - lh - 4 * u, lw + 4 * u, lh + 3 * u);
-    ctx.drawImage(logo, cx - lw / 2, h - 15 * u - lh - 2.5 * u, lw, lh);
-  }
-
-  ctx.fillStyle = 'rgba(0,0,0,0.07)';
-  for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
-  ctx.fillStyle = 'rgba(255,255,255,0.05)';
-  for (let x = 0; x < w; x += 3) ctx.fillRect(x, 0, 1, h);
 }
 
 
@@ -1452,8 +1250,8 @@ const RIVAL_JUMP = 12.8;
 
 const RIVALS = [
   // pace: speed against the player's; nerve: how far they last, as a range around the player's best
-  { name: 'Maya', skins: ['phewa', 'dhaka'], lane: 1, lead: 9, pace: 0.004, nerve: [0.7, 1.5] },
-  { name: 'Raju', skins: ['tihar', 'dashain'], lane: -1, lead: 5, pace: -0.012, nerve: [0.4, 1.2] },
+  { name: 'Maya', lane: 1, lead: 9, pace: 0.004, nerve: [0.7, 1.5] },
+  { name: 'Raju', lane: -1, lead: 5, pace: -0.012, nerve: [0.4, 1.2] },
 ];
 
 function makeRivals(bestDistance) {
@@ -2205,22 +2003,6 @@ function createLetterTexture(letter) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(letter, 128, 152);
-  return finish(c);
-}
-
-// Floating name tag for a rival
-function createNameTexture(name, colour) {
-  const c = makeCanvas(256, 80);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.roundRect(4, 4, 248, 72, 20);
-  ctx.fill();
-  ctx.fillStyle = BRAND.ivory;
-  ctx.font = 'bold 44px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(name, 128, 42, 230);
   return finish(c);
 }
 
@@ -5532,8 +5314,6 @@ class GameWorld {
     this.rider.position.set(0, 0.03, -0.42);
     this.heroBody.add(this.rider);
 
-    this._buildRivals();
-
     this.shadow = new THREE.Mesh(
       new THREE.CircleGeometry(1, 24),
       new THREE.MeshBasicMaterial({ color: 0x05080f, transparent: true, opacity: 0.22, depthWrite: false })
@@ -5553,51 +5333,6 @@ class GameWorld {
     );
     this.magnetRing.rotation.x = Math.PI / 2;
     this.hero.add(this.magnetRing);
-  }
-
-  // Rivals reuse the hero's model, with their own carpet, kurta and name tag
-  _buildRivals() {
-    this.rivals = [0, 1].map(() => {
-      const top = carpetMaterial(createHeroCarpetTexture(this.skin), 14, 10);
-      const side = this.carpetSide.clone();
-      const kurta = this.kurta.clone();
-      const swap = new Map([[this.carpetTop, top], [this.carpetSide, side], [this.kurta, kurta]]);
-      // See-through, so a rival never hides the road. Each has its own copy of every material.
-      const own = (m) => {
-        if (!swap.has(m)) swap.set(m, m.clone());
-        const ghost = swap.get(m);
-        ghost.transparent = true;
-        ghost.opacity = 0.5;
-        return ghost;
-      };
-      const body = this.heroBody.clone();
-      body.traverse((o) => {
-        if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
-      });
-      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0.8, depthWrite: false }));
-      tag.scale.set(1.7, 0.53, 1);
-      tag.position.y = 1.75;
-      const group = new THREE.Group();
-      group.add(body, tag);
-      group.visible = false;
-      this.scene.add(group);
-      return { group, body, tag, top, side, kurta, rider: body.children[body.children.length - 1] };
-    });
-  }
-
-  setRivals(list) {
-    this.rivalList = list;
-    list.forEach(({ name, skin }, i) => {
-      const r = this.rivals[i];
-      r.top.map.dispose();
-      // Rivals fly solid colours; only your carpet is ivory at the start
-      r.top.map = this._weave(plainDesign(skin));
-      r.side.color.set(skin.accent);
-      r.kurta.color.set(skin.accent);
-      r.tag.material.map?.dispose();
-      r.tag.material.map = createNameTexture(name, skin.primary);
-      r.tag.material.needsUpdate = true;
-    });
   }
 
   * _buildObstacles() {
@@ -5632,7 +5367,7 @@ class GameWorld {
     this.pools[type].push(mesh);
   }
 
-  // Phones: a soft patch of shade under each obstacle and rival instead of true shadows
+  // Phones: a soft patch of shade under each obstacle instead of true shadows
   _groundShade(s) {
     if (!this.patches) {
       const spot = document.createElement('canvas');
@@ -5736,17 +5471,6 @@ class GameWorld {
     this.carpetTop.map = createHeroCarpetTexture(this.skin, this.logo);
   }
 
-  _weave(design) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 700;
-    canvas.height = 512;
-    paintCarpet(canvas.getContext('2d'), 700, 512, design, this.logo);
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 4;
-    return map;
-  }
-
   _buildParticles() {
     const geo = new THREE.OctahedronGeometry(0.12, 0);
     this.particles = Array.from({ length: 90 }, () => {
@@ -5796,7 +5520,6 @@ class GameWorld {
     swap(this.archMat, createArchTexture(img));
     swap(this.deliveryMat, createDeliveryTexture(img));
     this.setSkin(this.skin);
-    if (this.rivalList) this.setRivals(this.rivalList);
   }
 
   setPosters(images) {
@@ -6026,18 +5749,6 @@ class GameWorld {
     this.magnetRing.visible = s.magnet;
     this.magnetRing.scale.setScalar(1 + Math.sin(t * 9) * 0.12);
 
-    this.rivals.forEach((r, i) => {
-      const b = s.rivals[i];
-      const z = b ? s.dist - b.dist : 0;
-      // Hidden once level with the camera, or beyond the haze
-      r.group.visible = !!b && z < 5 && z > -VIEW;
-      if (!r.group.visible) return;
-      r.group.position.set(b.x, b.y + Math.sin(t * 4 + i * 2) * 0.05, z);
-      r.body.rotation.set(b.out ? -0.5 : Math.max(-0.3, Math.min(0.35, b.vy * 0.025)), -b.lean * 0.25, b.out ? 2.6 : -b.lean * 0.42);
-      r.rider.rotation.set(-b.vy * 0.018 + Math.sin(t * 2 + i) * 0.02, -b.lean * 0.2, b.lean * 0.24 + Math.sin(t * 1.6 + i * 3) * 0.025);
-      r.rider.scale.y += ((b.ducking ? 0.5 : 1) - r.rider.scale.y) * Math.min(1, dt * 22);
-    });
-
     for (const o of s.obstacles) {
       const u = o.mesh.userData;
       let x = o.lane * LANE_W;
@@ -6180,14 +5891,13 @@ const MODALS = ['modal-shop', 'modal-awards'];
 const CLOSE_LINES = ['Dhanai bachyo!', 'Khatra!', 'Close call!', 'Babal move!'];
 // What a driver shouts out of the window when you cut past: change it here and in i18n.js
 const DRIVER_SHOUT = 'Oi, dekhdainas?!';
-// Things the animals think as you skim past, and what the rivals call out: translated in i18n.js
+// Things the animals think as you skim past: translated in i18n.js
 const QUIPS = {
   cow: ['Moo? This is my road.', "Slow down, I'm on lunch break."],
   dog: ['Woof! Nice carpet!', 'Take me with you!'],
   monkey: ['Got any momos?', 'Do a flip!'],
   langur: ['Got any momos?', 'Do a flip!'],
 };
-const BANTER = ['Eat my dust!', 'My grandma flies faster!', 'See you at the momo shop!'];
 // The end screen teases you about whatever you flew into
 const TEASE = {
   cow: 'A cow stopped you. She did not even notice.',
@@ -6360,7 +6070,7 @@ class CarpetRush {
       nextRow: 48, nextPower: 150, rows: 0, openLane: 0,
       tries: TRIES, steered: false, stay: false,
       rivals: [], result: null,
-      nextPinch: 0, nextBanter: 0, crashedInto: '',
+      nextPinch: 0, crashedInto: '',
       letter: null, nextLetter: 60, crashLeft: 0, overFor: 0,
     });
   }
@@ -6369,8 +6079,6 @@ class CarpetRush {
     this._reset();
     this.state = 'playing';
     this.rivals = makeRivals(this.progress.bestDistance);
-    // A rival never flies the player's own carpet
-    this.world.setRivals(RIVALS.map((r) => ({ name: t(r.name), skin: getSkin(r.skins.find((id) => id !== this.progress.skin)) })));
     this.tutorial = this.progress.runs === 0;
     this._show('hud');
     this._syncHud(true);
@@ -6636,7 +6344,6 @@ class CarpetRush {
     if (this.state !== 'playing') return;
     this._pickups(dt);
     this._letters();
-    this._banter();
 
     this._mission('distance', Math.floor(this.dist));
     this._achieve('score', Math.floor(this.score));
@@ -6650,14 +6357,10 @@ class CarpetRush {
     }
   }
 
+  // The rivals race out of sight: only the list in the corner shows them, so nothing distracts from the road
   _stepRivals(dt) {
     const run = { dist: this.dist, lane: this.lane, cruise: this._cruise(this.dist), obstacles: this.obstacles, rivals: this.rivals };
-    for (const b of this.rivals) {
-      if (!stepRival(b, dt, run)) continue;
-      if (Math.abs(b.dist - this.dist) < 60) this.world.burst(b.x, b.y, this.dist - b.dist, 16, BRAND.crimsonHex, 7);
-      const left = this.rivals.some((r) => !r.out);
-      this._hint(left ? t('{name} crashed out!', { name: t(b.name) }) : t('Both rivals are out. Keep flying!'), 2200);
-    }
+    for (const b of this.rivals) stepRival(b, dt, run);
   }
 
   // Everyone in the race, furthest first
@@ -6966,18 +6669,6 @@ class CarpetRush {
     return true;
   }
 
-  // Whoever has just gone past has something to say about it
-  _banter() {
-    for (const b of this.rivals) {
-      const ahead = b.dist > this.dist;
-      if (b.wasAhead === false && ahead && !b.out && this.dist > 60 && this.dist > this.nextBanter) {
-        this.nextBanter = this.dist + 200;
-        this._say(`${t(b.name)}: ${t(pick(BANTER))}`, b.x, 3, -3);
-      }
-      b.wasAhead = ahead;
-    }
-  }
-
   _nextToast() {
     if (this.toastBusy || !this.toasts.length) return;
     this.toastBusy = true;
@@ -7183,7 +6874,6 @@ class CarpetRush {
       obstacles: this.obstacles,
       momos: this.momos,
       power: this.power,
-      rivals: this.rivals,
       letter: this.letter,
     });
   }

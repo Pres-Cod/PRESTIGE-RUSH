@@ -7,8 +7,8 @@ const RIVAL_JUMP = 12.8;
 
 export const RIVALS = [
   // pace: speed against the player's; nerve: how far they last, as a range around the player's best
-  { name: 'Maya', skins: ['phewa', 'dhaka'], lane: 1, lead: 9, pace: 0.004, nerve: [0.7, 1.5] },
-  { name: 'Raju', skins: ['tihar', 'dashain'], lane: -1, lead: 5, pace: -0.012, nerve: [0.4, 1.2] },
+  { name: 'Maya', lane: 1, lead: 9, pace: 0.004, nerve: [0.7, 1.5] },
+  { name: 'Raju', lane: -1, lead: 5, pace: -0.012, nerve: [0.4, 1.2] },
 ];
 
 export function makeRivals(bestDistance) {
