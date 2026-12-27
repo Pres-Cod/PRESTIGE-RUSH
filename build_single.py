@@ -4,7 +4,7 @@ import base64, hashlib, json, pathlib, re
 root = pathlib.Path(__file__).parent
 pub = root / 'public'
 code = ["import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';"]
-for name in ['audio', 'i18n', 'progress', 'design', 'rivals', 'photos', 'textures', 'art', 'people', 'nepal', 'animals', 'obstacles', 'buildings', 'roadside', 'scene', 'game']:
+for name in ['audio', 'i18n', 'design', 'mind', 'progress', 'rivals', 'photos', 'textures', 'art', 'people', 'nepal', 'animals', 'obstacles', 'buildings', 'roadside', 'scene', 'game']:
     src = (pub / 'js' / f'{name}.js').read_text()
     src = re.sub(r"^import\s[^;]*?from\s+'[^']+';\n", '', src, flags=re.M)
     code.append(re.sub(r'^export (?=(async |const|function|class))', '', src, flags=re.M))

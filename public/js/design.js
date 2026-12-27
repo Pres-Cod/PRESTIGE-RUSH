@@ -1,36 +1,29 @@
-// The carpet a player designs during a run: six choices, drawn at any size.
-
-import { t } from './i18n.js';
+// Carpet designs made of six parts, drawn at any size.
 
 export const DESIGN_STEPS = [
-  { key: 'field', ask: 'Pick your colour', options: [
+  { key: 'field', ask: 'Which colour was it?', weak: 'Colours trip you up', options: [
     { id: '#8e1f2b', name: 'Crimson' }, { id: '#1e2c4c', name: 'Royal Navy' }, { id: '#14543f', name: 'Emerald' },
     { id: '#0f6b6e', name: 'Teal' }, { id: '#54285f', name: 'Plum' }, { id: '#9a4a24', name: 'Terracotta' },
   ] },
-  { key: 'border', ask: 'Pick your border', options: [
+  { key: 'border', ask: 'Which border was it?', weak: 'Borders trip you up', options: [
     { id: 'teeth', name: 'Prestige Teeth' }, { id: 'petals', name: 'Lotus Petals' }, { id: 'steps', name: 'Temple Steps' }, { id: 'beads', name: 'Prayer Beads' },
   ] },
-  { key: 'centre', ask: 'Pick your centrepiece', options: [
+  { key: 'centre', ask: 'Which centrepiece was it?', weak: 'Centrepieces trip you up', options: [
     { id: 'lotus', name: 'Lotus' }, { id: 'sun', name: 'Sun' }, { id: 'mandala', name: 'Mandala' }, { id: 'diamond', name: 'Diamond' },
   ] },
-  { key: 'pattern', ask: 'Pick your pattern', options: [
+  { key: 'pattern', ask: 'Which pattern was it?', weak: 'Patterns trip you up', options: [
     { id: 'lattice', name: 'Lattice' }, { id: 'blossom', name: 'Blossoms' }, { id: 'stars', name: 'Night Stars' }, { id: 'waves', name: 'Waves' },
   ] },
-  { key: 'accent', ask: 'Pick your thread', options: [
+  { key: 'accent', ask: 'Which thread was it?', weak: 'Threads trip you up', options: [
     { id: '#e8b84b', name: 'Gold Thread' }, { id: '#f08a3c', name: 'Marigold Thread' }, { id: '#8fc9dc', name: 'Sky Thread' }, { id: '#e89aa0', name: 'Rose Thread' },
   ] },
-  { key: 'corner', ask: 'Pick your corners', options: [
+  { key: 'corner', ask: 'Which corners were they?', weak: 'Corners trip you up', options: [
     { id: 'fan', name: 'Peacock Fans' }, { id: 'flower', name: 'Corner Flowers' }, { id: 'gem', name: 'Corner Gems' },
   ] },
 ];
 
-// Undecided parts stay plain, so the carpet visibly grows with each choice
+// Parts not yet remembered stay plain, so the carpet visibly grows with each right answer
 export const plainDesign = (skin) => ({ field: skin.primary, accent: skin.trim, border: '', centre: '', pattern: '', corner: '' });
-
-export function designName(design) {
-  const label = (i) => DESIGN_STEPS[i].options.find((o) => o.id === design[DESIGN_STEPS[i].key])?.name;
-  return `${t(label(0) || 'Prestige')} ${t(label(2) || 'Classic')}`;
-}
 
 const DESIGN_IVORY = '#f6eeda';
 

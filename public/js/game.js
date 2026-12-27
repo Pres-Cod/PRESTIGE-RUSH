@@ -15,7 +15,8 @@ import {
   trackAchievement,
   trackMission,
 } from './progress.js';
-import { DESIGN_STEPS, designName, paintCarpet, plainDesign } from './design.js';
+import { paintCarpet, plainDesign } from './design.js';
+import { askPart, finishRound, learnAnswer, newRound } from './mind.js';
 import { RIVALS, makeRivals, stepRival } from './rivals.js';
 import { getLang, num, setLang, t, translatePage } from './i18n.js';
 import { ANIMALS, VEHICLES } from './obstacles.js';
@@ -46,7 +47,9 @@ const POWERS = {
   shield: { icon: '🛡️', name: 'Shield Up!', time: 20 },
   double: { icon: '✨', name: 'Double Score!', time: 10 },
 };
-const CHOICE_GAP = 130; // metres between design choices
+const ROUND_GAP = 9; // seconds of flying between memory challenges
+const GATE_GAP = 4.6; // seconds between the questions of one challenge
+const GATE_SETS = 3; // questions that can stand on the road at once
 const LETTER_GAP = 75;
 // The word with its first n letters lit, set like the logo
 const wordHtml = (n) => [...WORD].map((c, i) => `<i class="${i < n ? 'on' : ''}">${c}</i>`).join('');
@@ -215,7 +218,7 @@ class CarpetRush {
       nextRow: 48, nextPower: 150, rows: 0, openLane: 0,
       tries: TRIES, revived: false, counted: false, banked: 0, flown: 0, unlocked: [],
       rivals: [], result: null, prize: 0, won: false,
-      design: plainDesign(getSkin(this.progress.skin)), chosen: 0, choice: null, nextChoice: 75,
+      round: null, gates: [], nextRound: 75, woven: null, lastRound: null, recalled: 0, asked: 0, laterHint: null,
       letter: null, nextLetter: 60, spelled: false, crashLeft: 0, overFor: 0,
     });
   }
@@ -226,9 +229,9 @@ class CarpetRush {
     this.rivals = makeRivals(this.progress.bestDistance);
     // A rival never flies the player's own carpet
     this.world.setDesign(null);
-    if (this.tutorial) this.nextChoice = 150;
     this.world.setRivals(RIVALS.map((r) => ({ name: t(r.name), skin: getSkin(r.skins.find((id) => id !== this.progress.skin)) })));
     this.tutorial = this.progress.runs === 0;
+    if (this.tutorial) this.nextRound = 170;
     this._show('hud');
     this._syncHud(true);
     this._hint(this.tutorial ? t('Swipe or use ← → to change lanes') : t('Race Maya and Raju. You have {n} tries!', { n: TRIES }), this.tutorial ? 3200 : 2200);
@@ -324,7 +327,7 @@ class CarpetRush {
     $('btn-revive').textContent = t('Keep flying · 🥟 {n}', { n: REVIVE_COST });
     this._renderRank($('go-rank'));
     this._renderUnlocked();
-    this._renderDesign();
+    this._renderMemory();
     this._renderJourney();
   }
 
@@ -368,7 +371,7 @@ class CarpetRush {
 
   _spawnRow() {
     const s = this.nextRow;
-    if (this._spawnChoice(s)) return;
+    if (this._spawnMemory(s)) return;
     const hard = Math.min(1, s / 1700);
     const lanes = [-1, 0, 1];
     let row; // what stands in each lane: 'free' | 'truck' | 'low' | 'high'
@@ -429,39 +432,119 @@ class CarpetRush {
     this.nextRow = end + gap;
   }
 
-  // Three carpets hang across the street, each showing your design with one option added
-  _spawnChoice(s) {
-    if (this.choice || this.chosen >= DESIGN_STEPS.length || s < this.nextChoice) return false;
-    const step = DESIGN_STEPS[this.chosen];
-    const options = shuffle(step.options).slice(0, 3);
-    this.choice = { s, step, options, asked: false };
-    this.world.setChoice(options.map((o) => ({ design: { ...this.design, [step.key]: o.id }, name: t(o.name) })));
-    this.nextChoice = s + CHOICE_GAP;
-    this.nextRow = s + this._cruise(s) * 1.25;
+  // ---------- Memory challenge ----------
+
+  get looking() {
+    return this.round?.phase === 'look';
+  }
+
+  // A challenge is a clear stretch of road to study a carpet, then one gate for each part to recall
+  _spawnMemory(s) {
+    const v = this._cruise(s);
+    const r = this.round;
+    if (!r) {
+      if (s < this.nextRound) return false;
+      const round = newRound(this.progress.mind);
+      this.round = { ...round, phase: 'wait', s, left: round.look, placed: 0, answered: 0, right: 0 };
+      const clear = s + v * (round.look + 0.6);
+      this.round.nextGate = clear + v * 1.8;
+      this.nextRow = clear;
+      return true;
+    }
+    if (r.placed >= r.asks.length || s < r.nextGate || this.gates.length >= GATE_SETS) return false;
+    const ask = r.asks[r.placed];
+    const { options, designs, doubt } = askPart(this.progress.mind, ask, r.placed);
+    const set = r.placed % GATE_SETS;
+    this.gates.push({ s, ask, options, doubt, set, asked: false });
+    this.world.setGate(set, designs.map((design, i) => ({ design, name: t(options[i].name) })));
+    r.placed++;
+    r.nextGate = s + v * GATE_GAP;
+    this.nextRow = s + v * 1.25;
     return true;
   }
 
-  _choose() {
-    const c = this.choice;
-    if (!c) return;
-    const left = c.s - this.dist;
-    if (!c.asked && left < 55) {
-      c.asked = true;
-      this._hint(t('{ask}: fly through one', { ask: t(c.step.ask) }), 2400);
+  _remember(dt) {
+    const r = this.round;
+    if (!r) return;
+    if (r.phase === 'wait' && this.dist >= r.s - 4) this._showMaster();
+    if (r.phase === 'look') {
+      r.left -= dt;
+      $('recall-time').style.transform = `scaleX(${clamp(r.left / r.look, 0, 1)})`;
+      if (r.left <= 0) {
+        r.phase = 'recall';
+        $('recall').hidden = true;
+        this.sound.tick(true);
+        this._hint(...(this.laterHint || [t('Now rebuild it from memory!'), 1800]));
+        this.laterHint = null;
+      }
     }
-    if (left > 0) return;
-    const lane = clamp(Math.round(this.x / LANE_W), -1, 1);
-    const option = c.options[lane + 1];
-    this.design[c.step.key] = option.id;
-    this.choice = null;
-    this.chosen++;
-    this.world.setDesign(this.design);
-    this.world.burst(this.x, 1.4, 0, 22, BRAND.goldHex, 7);
+    const g = this.gates[0];
+    if (!g) return;
+    const left = g.s - this.dist;
+    if (!g.asked && left < Math.max(34, this.speed * 2.3)) {
+      g.asked = true;
+      this._hint(t(g.ask.step.ask), 2100, g.doubt ? t('The Weaver bets you forgot. Prove it wrong for double!') : '');
+    }
+    if (left <= 0) this._answer(this.gates.shift());
+  }
+
+  _showMaster() {
+    const r = this.round;
+    const canvas = $('recall-carpet');
+    paintCarpet(canvas.getContext('2d'), canvas.width, canvas.height, r.master, null);
+    $('recall-level').textContent = t('Memory level {n}', { n: this.progress.mind.level });
+    $('hint').hidden = true;
+    $('recall').hidden = false;
+    r.phase = 'look';
+    this.woven = plainDesign(getSkin(this.progress.skin));
+    this.world.setDesign(this.woven);
     this.sound.power();
-    this._popup(t(option.name), 'pop-gold');
-    if (this.chosen < DESIGN_STEPS.length) return;
-    this._achieve('designs', 1);
-    this._hint(t('Carpet finished: {name}', { name: designName(this.design) }), 2600);
+  }
+
+  _answer(g) {
+    const r = this.round;
+    const lane = clamp(Math.round(this.x / LANE_W), -1, 1) + 1;
+    const { step, answer } = g.ask;
+    const right = learnAnswer(this.progress.mind, g.ask, g.options[lane], lane);
+    r.answered++;
+    this.asked++;
+    if (right) {
+      const points = 100 * this.mult * (g.doubt ? 2 : 1);
+      r.right++;
+      this.recalled++;
+      this.woven[step.key] = answer.id;
+      this.world.setDesign(this.woven);
+      this.world.burst(this.x, 1.4, 0, 22, BRAND.goldHex, 7);
+      this.sound.power();
+      this._score(points);
+      this._addCombo(6);
+      this._popup(`${t(g.doubt ? 'You beat the Weaver!' : 'Yes!')} +${num(points)}`, 'pop-gold');
+      this._mission('recall', 1);
+    } else {
+      this.world.burst(this.x, 1.4, 0, 10, 0x8fa3bf, 4);
+      this.sound.duck();
+      this._popup(t('It was {name}', { name: t(answer.name) }), 'pop-red');
+    }
+    if (r.answered === r.asks.length) this._endRound();
+  }
+
+  _endRound() {
+    const r = this.round;
+    const mind = this.progress.mind;
+    const { change, weakest } = finishRound(mind, r.right, r.asks.length);
+    const note = weakest ? t('The Weaver noticed: {what}', { what: t(weakest.weak) }) : '';
+    if (r.right === r.asks.length) {
+      const prize = 10 * r.asks.length;
+      this.runMomos += prize;
+      this._achieve('memory', 1);
+      this._hint(t('Perfect memory! +{n} 🥟', { n: prize }), 2600, change ? t('Memory level {n}', { n: mind.level }) : t('Top level!'));
+      this.world.burst(this.x, 2, 0, 30, BRAND.crimsonHex, 8);
+      this.sound.achievement();
+    } else this._hint(t('{a} of {b} remembered', { a: r.right, b: r.asks.length }), 2400, note);
+    this.lastRound = r;
+    this.round = null;
+    this.nextRound = Math.max(this.nextRow, this.dist + this._cruise(this.dist) * ROUND_GAP);
+    saveProgress(this.progress);
   }
 
   _letters() {
@@ -504,7 +587,8 @@ class CarpetRush {
   _step(dt) {
     const turbo = this.active.turbo > 0;
     // A combo makes the carpet slightly faster, which is how you pull past a rival
-    const target = this._cruise(this.dist) * (turbo ? 1.45 : 1) * (1 + (this.mult - 1) * 0.012);
+    // The carpet eases off while there is something to memorise
+    const target = this._cruise(this.dist) * (this.looking ? 0.8 : turbo ? 1.45 : 1) * (1 + (this.mult - 1) * 0.012);
     this.speed += (target - this.speed) * Math.min(1, dt * 3);
     const move = this.speed * dt;
     this.dist += move;
@@ -554,7 +638,7 @@ class CarpetRush {
     this._obstacles();
     if (this.state !== 'playing') return;
     this._pickups(dt);
-    this._choose();
+    this._remember(dt);
     this._letters();
 
     this._mission('distance', Math.floor(this.dist));
@@ -769,6 +853,7 @@ class CarpetRush {
 
   _show(id) {
     for (const el of ['hud', 'overlay-menu', 'overlay-pause', 'overlay-over']) $(el).hidden = el !== id;
+    $('recall').hidden = id !== 'hud' || !this.looking;
     $('btn-pause').hidden = id !== 'hud';
   }
 
@@ -803,6 +888,11 @@ class CarpetRush {
   }
 
   _hint(text, ms, note = '') {
+    // Nothing may cover the carpet being memorised
+    if (this.looking) {
+      this.laterHint = [text, ms, note];
+      return;
+    }
     const el = $('hint');
     el.textContent = text;
     if (note) el.append(Object.assign(document.createElement('small'), { textContent: note }));
@@ -888,6 +978,7 @@ class CarpetRush {
 
   _renderMenu() {
     $('menu-best').textContent = num(this.progress.best);
+    $('menu-mind').textContent = num(this.progress.mind.level);
     $('menu-bank').textContent = num(this.progress.bank);
     this._renderMissions($('menu-missions'));
     this._renderRank($('menu-rank'));
@@ -911,13 +1002,13 @@ class CarpetRush {
     });
   }
 
-  _renderDesign() {
+  _renderMemory() {
     const canvas = $('go-carpet');
-    paintCarpet(canvas.getContext('2d'), canvas.width, canvas.height, this.design, this.world.logo);
-    canvas.setAttribute('aria-label', `Your carpet, ${designName(this.design)}`);
-    $('go-design').textContent = designName(this.design);
-    const left = DESIGN_STEPS.length - this.chosen;
-    $('go-design-note').textContent = left ? t('{a} of {b} choices made', { a: this.chosen, b: DESIGN_STEPS.length }) : t('Designed by you');
+    const { level } = this.progress.mind;
+    paintCarpet(canvas.getContext('2d'), canvas.width, canvas.height, this.lastRound?.master || plainDesign(getSkin(this.progress.skin)), this.world.logo);
+    canvas.setAttribute('aria-label', t('Memory level {n}', { n: level }));
+    $('go-design').textContent = `🧠 ${t('Memory level {n}', { n: level })}`;
+    $('go-design-note').textContent = this.asked ? t('{a} of {b} remembered', { a: this.recalled, b: this.asked }) : t('Fly further to meet the Weaver');
     const n = this.spelled ? WORD.length : this.progress.letters;
     $('go-word').innerHTML = wordHtml(n);
     $('go-word').setAttribute('aria-label', `${n} of ${WORD.length} letters of PRESTIGE collected`);
@@ -1051,7 +1142,7 @@ class CarpetRush {
       momos: this.momos,
       power: this.power,
       rivals: this.rivals,
-      choice: this.choice,
+      gates: this.gates,
       letter: this.letter,
     });
   }

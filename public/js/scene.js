@@ -709,10 +709,10 @@ export class GameWorld {
     };
   }
 
-  // Design choices to fly through, and the collectable letters of PRESTIGE
+  // Memory gates: sets of three carpets to fly through, and the collectable letters of PRESTIGE
   _buildChoices() {
     const frame = std(BRAND.goldHex, 0.35, { metalness: 0.4 });
-    this.choices = [-1, 0, 1].map((lane) => {
+    this.gateSets = [0, 1, 2].map(() => [-1, 0, 1].map((lane) => {
       const canvas = document.createElement('canvas');
       canvas.width = 288;
       canvas.height = 400;
@@ -727,7 +727,7 @@ export class GameWorld {
       group.visible = false;
       this.scene.add(group);
       return { group, canvas, map };
-    });
+    }));
 
     const edge = std(BRAND.goldHex, 0.3, { metalness: 0.5 });
     this.letterTiles = [...WORD].map((c) => {
@@ -739,9 +739,9 @@ export class GameWorld {
     });
   }
 
-  setChoice(options) {
+  setGate(set, options) {
     options.forEach(({ design, name }, i) => {
-      const { canvas, map } = this.choices[i];
+      const { canvas, map } = this.gateSets[set][i];
       const ctx = canvas.getContext('2d');
       paintCarpet(ctx, 288, 340, design, null);
       ctx.fillStyle = BRAND.navy;
@@ -755,7 +755,7 @@ export class GameWorld {
     });
   }
 
-  // The hero flies the player's design; null puts the bought carpet back
+  // The hero flies the carpet as remembered so far; null puts the bought carpet back
   setDesign(design) {
     this.design = design && { ...design };
     this._weaveHero();
@@ -1048,10 +1048,13 @@ export class GameWorld {
       mesh.instanceMatrix.needsUpdate = true;
     }
 
-    for (const c of this.choices) {
-      c.group.visible = !!s.choice;
-      if (s.choice) c.group.position.z = s.dist - s.choice.s;
-    }
+    this.gateSets.forEach((set, k) => {
+      const gate = s.gates.find((g) => g.set === k);
+      for (const c of set) {
+        c.group.visible = !!gate;
+        if (gate) c.group.position.z = s.dist - gate.s;
+      }
+    });
     this.letterTiles.forEach((tile, i) => {
       tile.visible = s.letter?.index === i;
       if (!tile.visible) return;
