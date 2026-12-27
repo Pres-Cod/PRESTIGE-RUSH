@@ -1,12 +1,14 @@
-// Building types beyond the brick townhouse: painted concrete, Rana-era stucco and stone lodges.
+// Four styles of building: Newari brick, painted concrete, Rana-era stucco and stone lodges.
+// Each is made many times with different details, then restyled whenever it is reused.
 import * as THREE from 'three';
-import { bricks, canvas, grey, normalMap, shade, texture, weather } from './art.js';
+import { brickMaterial, bricks, canvas, grey, houseMaterial, normalMap, shade, texture, weather, woodMaterial } from './art.js';
 import { bake, mat, mesh } from './nepal.js';
 
 const W = 512;
 const H = 768;
 const DEVANAGARI = '"Kohinoor Devanagari", "Noto Sans Devanagari", Mangal, sans-serif';
-const SHOPS = [['मम घर', '#b5352f'], ['चिया पसल', '#2f6b45'], ['Guest House', '#1f4f8a'], ['Trekking Gear', '#c2701c'], ['पुस्तक पसल', '#5a2f6b'], ['Thakali Kitchen', '#8e2437']];
+const SHOPS = [['मम घर', '#b5352f'], ['चिया पसल', '#2f6b45'], ['Guest House', '#1f4f8a'], ['Trekking Gear', '#c2701c'], ['पुस्तक पसल', '#5a2f6b'], ['Thakali Kitchen', '#8e2437'],
+  ['Pashmina House', '#23566b'], ['किराना पसल', '#7a5a1e'], ['Momo Corner', '#a8402a'], ['Himal Travels', '#255f8c'], ['सुनचाँदी पसल', '#6b2434'], ['Coffee & Lassi', '#4b3a2a']];
 
 // Draws colour and height together, then returns a finished wall material
 function facade(draw, roughness = 0.88) {
@@ -133,79 +135,248 @@ function lodgeFront(seed) {
 }
 
 const slab = (w, h, d, material, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
+const rand = (lo, hi) => lo + Math.random() * (hi - lo);
+const any = (list) => list[Math.floor(Math.random() * list.length)];
 
-// Returns builders of (index, side); every building sits on a 6 x 8.8 m plot
+// Rows of overlapping clay tiles
+function tileMaterial(colour) {
+  const [c, ctx] = canvas(256, 256);
+  const [hc, hctx] = canvas(256, 256);
+  for (let y = 0; y < 256; y += 16) {
+    for (let x = -8; x < 256; x += 16) {
+      const ox = x + ((y / 16) % 2) * 8;
+      ctx.fillStyle = shade(colour, rand(0.65, 1.2));
+      ctx.fillRect(ox, y, 15, 16);
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.fillRect(ox, y + 13, 15, 3);
+      const g = hctx.createLinearGradient(0, y, 0, y + 16);
+      g.addColorStop(0, grey(70));
+      g.addColorStop(1, grey(240));
+      hctx.fillStyle = g;
+      hctx.fillRect(ox, y, 15, 16);
+    }
+  }
+  weather(ctx, 256, 256, 0.15, 0.5);
+  const m = new THREE.MeshStandardMaterial({ map: texture(c), normalMap: normalMap(hc, 2.5), roughness: 0.95 });
+  for (const t of [m.map, m.normalMap]) t.repeat.set(2, 1);
+  return m;
+}
+
+// Hand-painted sign that hangs out over the pavement
+function bladeTexture([name, back]) {
+  const [c, ctx] = canvas(256, 128);
+  ctx.fillStyle = back;
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.strokeStyle = 'rgba(255,246,226,0.8)';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(8, 8, 240, 112);
+  signText(ctx, name, 128, 66, 40, 220);
+  weather(ctx, 256, 128, 0.1, 0.3);
+  return mat(0xffffff, 0.8, { map: texture(c) });
+}
+
+// How many of each style to build; enough that a whole street never runs out
+const STREET_STOCK = { newari: 24, modern: 16, palace: 6, lodge: 14 };
+
+// Everything faces -x on a 6 x 8.8 m plot. restyle() gives a used building a new look.
 export function makeBuildings() {
-  const paints = ['#d9a08c', '#8fb3a8', '#dcc27a', '#a9b7cf'];
-  const concrete = paints.map((c, i) => ({ front: concreteFront(c, i * 2 + 1), wall: mat(c, 0.92) }));
   const ledge = mat(0xcfc9bd, 0.9);
   const steel = mat(0x4b5057, 0.5, { metalness: 0.5 });
-  const tank = mat(0x17181a, 0.5);
-  const rana = { front: ranaFront(), wall: mat(0xe4dccb, 0.9) };
-  const lodges = [0, 1, 2].map(lodgeFront);
-  const stone = mat(0x86837c, 0.95);
-  const tin = [mat(0x2f6ea3, 0.45, { metalness: 0.4 }), mat(0x3b7a5c, 0.45, { metalness: 0.4 }), mat(0xa5442f, 0.45, { metalness: 0.4 })];
+  const plastic = mat(0x17181a, 0.5);
+  const panel = mat(0x1b2f57, 0.15, { metalness: 0.6 });
+  const leaf = mat(0x48702f, 0.95);
+  const bloom = mat(0xd8542f, 0.9);
+  const pot = mat(0xa9522f, 0.9);
+  const unit = mat(0xdedcd4, 0.6);
+  const wood = woodMaterial(0x4b2d1d);
+  const cloths = [0xb8433c, 0x3f7f9b, 0xe6e1d2, 0xd9a63a, 0x5f7f4b].map((c) => mat(c, 0.95, { side: THREE.DoubleSide }));
+  const tiles = ['#7d4433', '#6b4a3c', '#8a5138'].map(tileMaterial);
+  const signs = SHOPS.map(bladeTexture);
+  const flags = [0x2a69b8, 0xf8f5ef, 0xd13b40, 0x2e8b57, 0xf2c138].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
 
-  const shell = (h, front, wall, side) => {
-    const mats = [wall, wall, wall, wall, wall, wall];
-    mats[side > 0 ? 1 : 0] = front;
-    return slab(6, h, 8.8, mats, 0, h / 2, 0);
+  const bricksFront = ['#8f4a35', '#a8704a', '#7d4a40', '#96897a', '#b08a62'].map((c, i) => [houseMaterial(c, i), brickMaterial(c)]);
+  const paints = ['#d9a08c', '#8fb3a8', '#dcc27a', '#a9b7cf', '#d8d2c4', '#c98f7a'].map((c, i) => [concreteFront(c, i * 2 + 1), mat(c, 0.92)]);
+  const stucco = [[ranaFront(), mat(0xe4dccb, 0.9)]];
+  const stones = [0, 1, 2].map((i) => [lodgeFront(i), brickMaterial('#8d8a83')]);
+  const tin = [0x2f6ea3, 0x3b7a5c, 0xa5442f, 0x7f8a90].map((c) => mat(c, 0.45, { metalness: 0.4 }));
+
+  // ---- Details ----
+  const flowerPot = (x, y, z) => {
+    const s = rand(0.7, 1.2);
+    const g = [mesh(new THREE.CylinderGeometry(0.15 * s, 0.1 * s, 0.24 * s, 10), pot, x, y + 0.12 * s, z)];
+    for (let k = 0; k < 4; k++) g.push(mesh(new THREE.IcosahedronGeometry(rand(0.1, 0.17) * s, 1), k ? leaf : any([leaf, bloom]), x + rand(-0.1, 0.1), y + rand(0.3, 0.5) * s, z + rand(-0.1, 0.1)));
+    return g;
   };
-
-  const modern = (i, side) => {
-    const g = new THREE.Group();
-    const c = concrete[(i + (side > 0 ? 2 : 0)) % concrete.length];
-    const h = 8.6 + (i % 3) * 1.3;
-    const parts = new THREE.Group();
-    for (const [x, z, w, d] of [[0, 4.35, 6.2, 0.18], [0, -4.35, 6.2, 0.18], [3, 0, 0.18, 8.8], [-3, 0, 0.18, 8.8]]) parts.add(slab(w, 0.8, d, c.wall, x, h + 0.35, z));
-    // Balconies with railings on both upper floors
-    for (const y of [h * 0.375, h * 0.7]) {
-      const x = -side * 3.45;
-      parts.add(slab(1, 0.16, 6.6, ledge, x, y, 0), slab(0.06, 0.06, 6.6, steel, x - side * 0.46, y + 0.95, 0));
-      for (let k = 0; k <= 16; k++) parts.add(slab(0.035, 0.9, 0.035, steel, x - side * 0.46, y + 0.5, -3.25 + k * 0.406));
+  const laundry = (x, y, z0, z1) => {
+    const line = [slab(0.02, 0.02, z1 - z0, steel, x, y, (z0 + z1) / 2)];
+    for (let z = z0 + 0.3; z < z1 - 0.3; z += rand(0.55, 0.9)) {
+      const h = rand(0.5, 0.95);
+      const m = mesh(new THREE.PlaneGeometry(rand(0.35, 0.55), h), any(cloths), x, y - h / 2, z);
+      m.rotation.y = Math.PI / 2 + rand(-0.2, 0.2);
+      line.push(m);
     }
-    // Rooftop water tank, as on every Kathmandu roof
-    parts.add(slab(1.5, 0.9, 1.5, ledge, side * 0.8, h + 0.5, -2), mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.5, 18), tank, side * 0.8, h + 1.7, -2));
-    for (const [x, z] of [[-2.7, 4], [2.7, 4], [-2.7, -4], [2.7, -4]]) parts.add(slab(0.05, 1.5, 0.05, steel, x, h + 1.2, z));
-    g.add(shell(h, c.front, c.wall, side), bake(parts));
-    return g;
+    return line;
+  };
+  const blade = (y) => {
+    const z = any([-3.2, 3.2]);
+    return [slab(1.3, 0.65, 0.09, any(signs), -3.75, y, z), slab(1.4, 0.05, 0.05, steel, -3.7, y + 0.38, z)];
+  };
+  const rooftop = (h) => {
+    const out = [];
+    const z = rand(-2.6, 2.6);
+    if (Math.random() < 0.75) {
+      out.push(slab(1.5, 0.9, 1.5, ledge, 1, h + 0.5, z), mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.5, 18), plastic, 1, h + 1.7, z), mesh(new THREE.CylinderGeometry(0.28, 0.6, 0.25, 18), plastic, 1, h + 2.55, z));
+    }
+    if (Math.random() < 0.5) {
+      const p = slab(1.5, 0.06, 2.2, panel, -1.2, h + 0.9, -z);
+      p.rotation.z = 0.5;
+      out.push(p, slab(0.06, 0.9, 1.8, steel, -0.7, h + 0.5, -z));
+    }
+    if (Math.random() < 0.6) out.push(...laundry(-2.2, h + 1.7, -3.4, 3));
+    if (Math.random() < 0.5) {
+      for (let k = 0; k < 12; k++) out.push(mesh(new THREE.PlaneGeometry(0.3, 0.32), flags[k % 5], -2.9 + k * 0.5, h + 2.2 - Math.sin((k / 11) * Math.PI) * 0.5, 4.2));
+    }
+    for (let k = 0; k < 4; k++) if (Math.random() < 0.6) out.push(...flowerPot(-2.7, h + 0.75, rand(-3.8, 3.8)));
+    return out;
   };
 
-  const palace = (i, side) => {
-    const h = 9.4;
-    const parts = new THREE.Group();
-    parts.add(slab(6.7, 0.35, 9.4, rana.wall, 0, h + 0.1, 0), slab(6.4, 0.18, 0.14, rana.wall, 0, h + 1.05, 4.5), slab(0.16, 0.18, 9.1, rana.wall, -side * 3.1, h + 1.05, 0));
-    for (let k = 0; k < 15; k++) parts.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.75, 8), rana.wall, -side * 3.1, h + 0.62, -4.3 + k * 0.614));
-    const gable = mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.3, 3), rana.wall, -side * 2.9, h + 1.3, 0);
-    gable.rotation.set(0, 0, Math.PI / 2);
-    gable.scale.set(0.8, 1, 1.4);
-    parts.add(gable);
+  // Walls get their own copy of the materials so each building can be tinted separately
+  const start = (list, index, h) => {
+    const [front, wall] = list[index % list.length].map((m) => m.clone());
     const g = new THREE.Group();
-    g.add(shell(h, rana.front, rana.wall, side), bake(parts));
+    g.add(slab(6, h, 8.8, [wall, front, wall, wall, wall, wall], 0, h / 2, 0));
+    g.userData = { design: index % list.length, tints: [front, wall].map((m) => [m, m.color.clone()]) };
     return g;
   };
-
-  const lodge = (i, side) => {
-    const h = 5.2;
-    const k = (i + (side > 0 ? 1 : 0)) % 3;
+  // Pitched roof with its ridge along the street, closed at both ends
+  const pitched = (g, h, roof, wall, slope, rise) => {
     const parts = new THREE.Group();
-    // Pitched tin roof, ridge along the street
+    const run = 3.75;
     for (const s of [-1, 1]) {
-      const pane = slab(4.1, 0.1, 9.8, tin[k], s * 1.75, h + 0.85, 0);
-      pane.rotation.z = -s * 0.46;
+      const pane = slab(run / Math.cos(slope), 0.14, 9.9, roof, (s * run) / 2, h + rise - (Math.tan(slope) * run) / 2, 0);
+      pane.rotation.z = -s * slope;
       parts.add(pane);
     }
-    for (const z of [-4.3, 4.3]) {
-      const end = new THREE.Shape([new THREE.Vector2(-3, 0), new THREE.Vector2(3, 0), new THREE.Vector2(0, 1.55)]);
-      const m = new THREE.Mesh(new THREE.ShapeGeometry(end), stone);
+    parts.add(slab(0.35, 0.18, 9.9, roof, 0, h + rise + 0.03, 0));
+    const top = rise - 0.08;
+    const gable = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-3, 0), new THREE.Vector2(3, 0), new THREE.Vector2(3, Math.max(0, top - 3 * Math.tan(slope))), new THREE.Vector2(0, top), new THREE.Vector2(-3, Math.max(0, top - 3 * Math.tan(slope)))]));
+    for (const z of [-4.39, 4.39]) {
+      const m = new THREE.Mesh(gable, wall);
       m.position.set(0, h, z);
       if (z < 0) m.rotation.y = Math.PI;
       parts.add(m);
     }
-    parts.add(slab(0.7, 1.7, 0.7, stone, side * 1.4, h + 1.3, -2.6));
-    const g = new THREE.Group();
-    g.add(shell(h, lodges[k], stone, side), bake(parts));
-    return g;
+    return parts;
   };
-  return { modern, palace, lodge };
+
+  const build = {
+    newari: (i) => {
+      const h = 6.6 + (i % 5) * 0.75;
+      const g = start(bricksFront, i, h);
+      const parts = pitched(g, h, tiles[i % 3], g.userData.tints[1][0], 0.42, 1.75);
+      // Carved struts under the eaves
+      for (let k = 0; k < 8; k++) {
+        const strut = slab(0.09, 1, 0.12, wood, -3.3, h - 0.35, -3.9 + k * 1.115);
+        strut.rotation.z = 0.6;
+        parts.add(strut);
+      }
+      if (i % 3 === 0) {
+        // Projecting san jhya window
+        const y = h * 0.66;
+        parts.add(slab(0.75, 1.9, 2.7, wood, -3.35, y, 0), slab(1, 0.14, 3.1, wood, -3.4, y + 1, 0), slab(0.95, 0.12, 2.9, wood, -3.4, y - 1, 0));
+        for (let k = 0; k < 9; k++) parts.add(slab(0.05, 1.5, 0.05, ledge, -3.75, y, -1.15 + k * 0.288));
+      }
+      if (i % 2) parts.add(...blade(rand(3.3, 3.8)));
+      if (i % 4 === 1) for (let k = 0; k < 3; k++) parts.add(...flowerPot(-3.35, 0, -3.4 + k * 0.5));
+      if (i % 4 === 2) parts.add(...laundry(-3.35, h * 0.66, -3.8, -0.9));
+      g.add(bake(parts));
+      return g;
+    },
+    modern: (i) => {
+      const h = 8.4 + (i % 4) * 1.2;
+      const g = start(paints, i, h);
+      const wall = g.userData.tints[1][0];
+      const parts = new THREE.Group();
+      for (const [x, z, w, d] of [[0, 4.35, 6.2, 0.18], [0, -4.35, 6.2, 0.18], [3, 0, 0.18, 8.8], [-3, 0, 0.18, 8.8]]) parts.add(slab(w, 0.8, d, wall, x, h + 0.35, z));
+      for (const [row, y] of [h * 0.375, h * 0.7].entries()) {
+        const long = (i + row) % 3 ? 6.6 : 3;
+        parts.add(slab(1, 0.16, long, ledge, -3.45, y, 0), slab(0.06, 0.06, long, steel, -3.91, y + 0.95, 0));
+        for (let z = -long / 2 + 0.05; z <= long / 2; z += 0.4) parts.add(slab(0.035, 0.9, 0.035, steel, -3.91, y + 0.5, z));
+        for (let k = 0; k < 3; k++) if (Math.random() < 0.65) parts.add(...flowerPot(-3.7, y + 0.08, rand(-long / 2 + 0.3, long / 2 - 0.3)));
+        if (Math.random() < 0.5) parts.add(...laundry(-3.7, y + 1.9, -long / 2, long / 2));
+        if (Math.random() < 0.6) parts.add(slab(0.35, 0.6, 0.9, unit, -3.2, y - 0.6, any([-3.7, 3.7])));
+      }
+      // Drainpipe and unfinished columns waiting for another floor
+      parts.add(slab(0.1, h, 0.1, unit, -3.06, h / 2, any([-4.2, 4.2])), ...blade(rand(2.9, 3.4)), ...rooftop(h));
+      for (const [x, z] of [[-2.7, 4], [2.7, 4], [-2.7, -4], [2.7, -4]]) {
+        if (i % 2) parts.add(slab(0.3, 0.9, 0.3, ledge, x, h + 1.1, z));
+        for (const o of [-0.08, 0.08]) parts.add(slab(0.03, 1.8, 0.03, steel, x + o, h + 1.3, z + o));
+      }
+      g.add(bake(parts));
+      return g;
+    },
+    palace: (i) => {
+      const h = 8.8 + (i % 3) * 0.8;
+      const g = start(stucco, i, h);
+      const wall = g.userData.tints[1][0];
+      const parts = new THREE.Group();
+      parts.add(slab(6.7, 0.35, 9.4, wall, 0, h + 0.1, 0), slab(6.4, 0.18, 0.14, wall, 0, h + 1.05, 4.5), slab(0.16, 0.18, 9.1, wall, -3.1, h + 1.05, 0));
+      for (let k = 0; k < 15; k++) parts.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.75, 8), wall, -3.1, h + 0.62, -4.3 + k * 0.614));
+      if (i % 2) {
+        // Pediment over the centre
+        const gable = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-2.4, 0), new THREE.Vector2(2.4, 0), new THREE.Vector2(0, 1.2)])), wall);
+        gable.position.set(-3.2, h + 1.1, 0);
+        gable.rotation.y = -Math.PI / 2;
+        parts.add(gable);
+      } else for (const z of [-4.3, 0, 4.3]) parts.add(mesh(new THREE.SphereGeometry(0.26, 14, 10), wall, -3.1, h + 1.35, z));
+      for (let k = 0; k < 4; k++) parts.add(...flowerPot(-3.4, 0, -3.6 + k * 2.4));
+      g.add(bake(parts));
+      return g;
+    },
+    lodge: (i) => {
+      const h = 4.8 + (i % 3) * 0.5;
+      const g = start(stones, i, h);
+      const parts = pitched(g, h, tin[i % 4], g.userData.tints[1][0], 0.4, 1.6);
+      parts.add(slab(0.7, 1.7, 0.7, g.userData.tints[1][0], 1.4, h + 1.1, any([-2.6, 2.6])));
+      // Firewood, a bench and drying laundry out front
+      if (i % 2) for (let k = 0; k < 24; k++) {
+        const log = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.7, 7), wood, -3.4, 0.1 + Math.floor(k / 8) * 0.17, -3.9 + (k % 8) * 0.19);
+        log.rotation.z = Math.PI / 2;
+        parts.add(log);
+      } else parts.add(slab(0.5, 0.08, 2, wood, -3.5, 0.5, 2.9), slab(0.4, 0.5, 0.1, wood, -3.5, 0.25, 2.1), slab(0.4, 0.5, 0.1, wood, -3.5, 0.25, 3.7));
+      if (i % 3 === 0) parts.add(...laundry(-3.5, 2.3, -3.8, -0.8));
+      for (let k = 0; k < 3; k++) parts.add(...flowerPot(-3.35, 0, 1.2 - k * 0.45));
+      for (let k = 0; k < 14; k++) parts.add(mesh(new THREE.PlaneGeometry(0.3, 0.3), flags[k % 5], -3.6, h - 0.1 - Math.sin((k / 13) * Math.PI) * 0.4, -4.4 + k * 0.67));
+      g.add(bake(parts));
+      return g;
+    },
+  };
+
+  const stock = {};
+  for (const [style, count] of Object.entries(STREET_STOCK)) {
+    stock[style] = Array.from({ length: count }, (_, i) => {
+      const b = build[style](i);
+      b.userData.style = style;
+      return b;
+    });
+  }
+  return {
+    // A free building of this style, unlike its neighbour, with fresh proportions and colour
+    take(style, neighbour) {
+      const free = stock[style];
+      if (!free.length) return null;
+      const unlike = free.filter((b) => b.userData.style !== neighbour?.style || b.userData.design !== neighbour?.design);
+      const b = any(unlike.length ? unlike : free);
+      free.splice(free.indexOf(b), 1);
+      b.scale.set(rand(0.92, 1.03), rand(0.88, 1.14), rand(0.9, 1.04));
+      const warm = rand(-0.07, 0.07);
+      const light = rand(0.78, 1.06);
+      for (const [m, base] of b.userData.tints) m.color.setRGB(base.r * (light + warm), base.g * light, base.b * (light - warm));
+      return b;
+    },
+    give(b) {
+      b.removeFromParent();
+      stock[b.userData.style].push(b);
+    },
+  };
 }

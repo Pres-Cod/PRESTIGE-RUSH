@@ -16,7 +16,6 @@ import {
   brickMaterial,
   carpetMaterial,
   cobbleMaterial,
-  houseMaterial,
   momoGeometry,
   mountainRange,
   skyMaterial,
@@ -25,8 +24,9 @@ import {
 
 import { makeBuildings } from './buildings.js';
 import { makeObstacles } from './obstacles.js';
+import { makeRoadside, makeWalkers } from './roadside.js';
 import { WORD } from './progress.js';
-import { bake, gateTexture, grassMaterial, makeCouple, makeNature, makeStupa, makeWires, posterTexture } from './nepal.js';
+import { bake, gateTexture, grassMaterial, makeCouple, makeNature, makeShikhara, makeStupa, makeWires, posterTexture } from './nepal.js';
 
 export const LANE_W = 2.6;
 export const HOVER_Y = 0.9;
@@ -76,6 +76,7 @@ export const ZONES = [
   },
 ];
 
+const choose = (list) => list[Math.floor(Math.random() * list.length)];
 const std = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 const box = (w, h, d, mat, x = 0, y = 0, z = 0) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -223,10 +224,7 @@ export class GameWorld {
     const roofMat = brickMaterial('#6d4436');
     const woodMat = woodMaterial(0x5a3826);
     const goldMat = std(BRAND.goldHex, 0.35, { metalness: 0.4 });
-    const fronts = ['#8f4a35', '#a8704a', '#7d4a40', '#96897a', '#b08a62'].map((c, i) => ({
-      front: houseMaterial(c, i),
-      side: brickMaterial(c),
-    }));
+    const oldBrick = brickMaterial('#8f4a35');
 
     this.bannerMat = new THREE.MeshBasicMaterial({ map: createPrestigeBannerTexture(), side: THREE.DoubleSide });
     this.archMat = new THREE.MeshBasicMaterial({ map: createArchTexture() });
@@ -251,14 +249,16 @@ export class GameWorld {
 
     // views: optional function choosing what stands here, given the place on the route
     const place = (obj, z, span, views) => {
-      obj.userData = { z, span, views };
+      Object.assign(obj.userData, { z, span, views });
       this.scene.add(obj);
       this.scenery.push(obj);
     };
 
     const grove = makeNature();
-    const { modern, palace, lodge } = makeBuildings();
+    const buildings = makeBuildings();
+    const last = {}; // the building most recently put up on each side
     const stupa = makeStupa();
+    const shikhara = makeShikhara();
     const count = 15;
     const step = 10;
     for (const side of [-1, 1]) {
@@ -272,7 +272,7 @@ export class GameWorld {
           const temple = new THREE.Group();
           for (let t = 0; t < 3; t++) {
             const s = 1 - t * 0.26;
-            temple.add(box(5 * s, 2.2, 5 * s, fronts[0].side, 0, 1.5 + t * 3.1, 0));
+            temple.add(box(5 * s, 2.2, 5 * s, oldBrick, 0, 1.5 + t * 3.1, 0));
             const roof = new THREE.Mesh(new THREE.ConeGeometry(5.4 * s, 1.7, 4), roofMat);
             roof.rotation.y = Math.PI / 4;
             roof.position.y = 3.3 + t * 3.1;
@@ -283,39 +283,82 @@ export class GameWorld {
           temple.add(spire);
           bake(temple).scale.setScalar(0.92);
           const dome = stupa.clone();
-          g.add(temple, dome);
+          const stone = shikhara.clone();
+          g.add(temple, dome, stone);
           g.position.x = side * 12.4;
           place(g, z, count * step, (zone) => {
-            temple.visible = zone.name === 'Patan' || (zone.name === 'Kathmandu' && i > 7);
-            dome.visible = !temple.visible;
+            const roll = Math.random();
+            const old = zone.open === 0;
+            temple.visible = old && roll < (zone.name === 'Patan' ? 0.55 : 0.4);
+            stone.visible = !temple.visible && old && roll < 0.8;
+            dome.visible = !temple.visible && !stone.visible;
+            temple.scale.set(1, 0.85 + Math.random() * 0.35, 1).multiplyScalar(0.92);
+            dome.scale.setScalar(0.82 + Math.random() * 0.25);
           });
           continue;
         }
-        const h = 7 + ((i * 7 + (side > 0 ? 3 : 0)) % 5) * 1.1;
-        const m = fronts[(i * 2 + (side > 0 ? 1 : 0)) % fronts.length];
-        const mats = [m.side, m.side, m.side, m.side, m.front, m.side];
-        mats[side > 0 ? 1 : 0] = m.front;
-        const house = new THREE.Group();
-        house.add(box(6, h, 8.8, mats, 0, h / 2, 0), box(7.6, 0.5, 9.6, roofMat, 0, h + 0.2, 0), box(5, 0.9, 7, woodMat, 0, h + 0.8, 0));
+        // An empty plot: each time it comes round again it gets a new building, or trees
         const shop = i % 7 === 1;
-        if (shop) showroom(house, side);
-        // Kathmandu mixes old brick with concrete and palaces; the hills have stone lodges
-        const newer = i % 5 === 2 ? palace(i, side) : modern(i, side);
-        const mixed = !shop && i % 2 === 0;
-        const inn = lodge(i, side);
-        g.add(house, newer, inn, trees, pines);
+        if (shop) showroom(g, side);
+        g.add(trees, pines);
         g.position.x = side * 10.6;
-        const rank = ((i * 5 + (side > 0 ? 2 : 0)) % 11) / 11;
+        let current = null;
         place(g, z, count * step, (zone) => {
-          const built = shop || (rank >= zone.open && !(zone.lake && side < 0));
-          newer.visible = built && mixed && zone.name === 'Kathmandu';
-          inn.visible = built && !shop && zone.open > 0;
-          house.visible = built && !newer.visible && !inn.visible;
-          trees.visible = !built && !zone.pines;
-          pines.visible = !built && !!zone.pines;
+          if (current) buildings.give(current);
+          current = null;
+          if (shop || (Math.random() >= zone.open && !(zone.lake && side < 0))) {
+            const roll = Math.random();
+            let style = 'newari';
+            if (!shop && zone.name === 'Kathmandu') style = roll < 0.4 ? 'newari' : roll < 0.84 ? 'modern' : 'palace';
+            else if (!shop && zone.name === 'Patan') style = roll < 0.86 ? 'newari' : 'palace';
+            else if (!shop) style = roll < 0.8 ? 'lodge' : 'newari';
+            current = buildings.take(style, last[side]) || buildings.take('newari', last[side]);
+          }
+          if (current) {
+            last[side] = current.userData;
+            current.rotation.y = side > 0 ? 0 : Math.PI;
+            current.position.x = shop ? 0 : side * Math.random() * 0.7;
+            g.add(current);
+          }
+          trees.visible = !current && !zone.pines;
+          pines.visible = !current && !!zone.pines;
+          for (const grove of [trees, pines]) {
+            grove.rotation.y = Math.random() * Math.PI * 2;
+            grove.scale.setScalar(0.8 + Math.random() * 0.45);
+          }
         });
       }
     }
+
+    // Stalls, parked motorbikes, prayer wheels and more, reshuffled as they pass
+    const goods = makeRoadside();
+    for (const [side, spots] of [[-1, [-2, -27, -40, -77, -102, -115, -139]], [1, [-4, -29, -41, -79, -104, -113, -141]]]) {
+      for (const z of spots) {
+        const g = new THREE.Group();
+        let current = null;
+        g.position.x = side * 6.25;
+        place(g, z, 150, () => {
+          if (current) goods.push(current);
+          current?.removeFromParent();
+          current = Math.random() < 0.85 ? goods.splice(Math.floor(Math.random() * goods.length), 1)[0] : null;
+          if (!current) return;
+          current.rotation.y = (side > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.3;
+          g.add(current);
+        });
+        g.userData.far = 95;
+      }
+    }
+
+    // People walking up and down the pavements
+    this.walkers = makeWalkers(10).map((g, i) => {
+      const side = i % 2 ? 1 : -1;
+      g.position.x = side * (4.95 + (i % 3) * 0.12);
+      const pace = (i % 4 < 2 ? 1 : -1) * (1 + (i % 3) * 0.18);
+      g.rotation.y = pace > 0 ? 0 : Math.PI;
+      place(g, -i * 15 - 6, 150);
+      Object.assign(g.userData, { pace, far: 70 });
+      return g;
+    });
 
     // Street wires in the two old cities
     for (let i = 0; i < 6; i++) {
@@ -354,7 +397,7 @@ export class GameWorld {
     this.gate = new THREE.Group();
     this.gateMat = new THREE.MeshBasicMaterial({ map: gateTexture('', '') });
     for (const x of [-5.6, 5.6]) {
-      this.gate.add(box(1.1, 6.4, 1.1, fronts[0].side, x, 3.2, 0), box(1.4, 0.3, 1.4, woodMat, x, 6.5, 0));
+      this.gate.add(box(1.1, 6.4, 1.1, oldBrick, x, 3.2, 0), box(1.4, 0.3, 1.4, woodMat, x, 6.5, 0));
       const cap = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1, 4), roofMat);
       cap.rotation.y = Math.PI / 4;
       cap.position.set(x, 8.95, 0);
@@ -529,14 +572,26 @@ export class GameWorld {
 
   _buildObstacles() {
     this.deliveryMat = std(0xffffff, 0.6, { map: createDeliveryTexture() });
+    this.recent = {};
     this.pools = makeObstacles(this.deliveryMat);
     for (const pool of Object.values(this.pools)) this.scene.add(...pool);
   }
 
   takeObstacle(type) {
-    // Any one that is free, so the street stays varied
+    // Skip the kinds seen most recently, so the same thing never comes twice in a row
     const pool = this.pools[type];
-    return pool.splice(Math.floor(Math.random() * pool.length), 1)[0] || null;
+    const seen = (this.recent[type] ??= []);
+    const fresh = pool.filter((m) => !seen.includes(m.userData.kind));
+    const mesh = choose(fresh.length ? fresh : pool);
+    if (!mesh) return null;
+    pool.splice(pool.indexOf(mesh), 1);
+    const { kind, len } = mesh.userData;
+    seen.push(kind);
+    if (seen.length > 3) seen.shift();
+    // Nothing on a real street is parked perfectly straight
+    const loose = type === 'high' || kind === 'rug' ? 0.05 : len > 5 ? 0.035 : 0.16;
+    mesh.rotation.y = (Math.random() - 0.5) * 2 * loose;
+    return mesh;
   }
 
   releaseObstacle(type, mesh) {
@@ -764,11 +819,13 @@ export class GameWorld {
     const placeAt = (d) => ZONES[Math.floor(Math.max(0, d) / ZONE_LENGTH) % ZONES.length];
     for (const o of this.scenery) {
       const u = o.userData;
-      u.z += moved;
+      u.z += moved + (u.pace || 0) * dt;
       const wrapped = u.z > 14;
       if (wrapped) u.z -= u.span;
+      else if (u.z < 14 - u.span) u.z += u.span;
       o.position.z = u.z;
       if (u.far) o.visible = u.z > -u.far;
+      if (u.pace && o.visible) u.animate(t);
       if (u.views && (wrapped || redress)) u.views(placeAt(s.dist - u.z));
     }
     const border = Math.max(1, Math.ceil((s.dist - 12) / ZONE_LENGTH));

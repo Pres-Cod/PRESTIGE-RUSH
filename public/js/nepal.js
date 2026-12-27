@@ -204,6 +204,32 @@ export function makeStupa() {
   return bake(g);
 }
 
+// Carved stone temple in the tapering shikhara style, like Patan's Krishna Mandir
+export function makeShikhara() {
+  const stone = mat(0x9a9184, 0.95);
+  const dim = mat(0x6d665c, 0.95);
+  const gold = mat(0xc8952f, 0.35, { metalness: 0.7 });
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(6.4, 0.5, 6.4), dim, 0, 0.25, 0), mesh(new THREE.BoxGeometry(5.4, 0.5, 5.4), stone, 0, 0.75, 0));
+  // Two pillared arcades, then the ribbed spire
+  for (const [y, w] of [[1, 4.4], [3.5, 3.5]]) {
+    g.add(mesh(new THREE.BoxGeometry(w * 0.6, 2.2, w * 0.6), dim, 0, y + 1.1, 0), mesh(new THREE.BoxGeometry(w + 0.5, 0.3, w + 0.5), stone, 0, y + 2.35, 0));
+    for (let k = 0; k < 16; k++) {
+      const side = Math.floor(k / 4);
+      const along = ((k % 4) / 4 - 0.5) * w;
+      const [x, z] = [[along, -w / 2], [w / 2, along], [-along, w / 2], [-w / 2, -along]][side];
+      g.add(mesh(new THREE.CylinderGeometry(0.12, 0.15, 2.2, 8), stone, x, y + 1.1, z));
+      if (k % 4 === 0) g.add(mesh(new THREE.ConeGeometry(0.36, 1.1, 8), stone, x * 0.96, y + 3, z * 0.96));
+    }
+  }
+  for (let k = 0; k < 10; k++) {
+    const w = 2.3 * Math.cos((k / 10) * 1.32);
+    g.add(mesh(new THREE.BoxGeometry(w, 0.46, w), stone, 0, 6.2 + k * 0.46, 0), mesh(new THREE.BoxGeometry(w * 0.45, 0.46, w * 1.14), stone, 0, 6.2 + k * 0.46, 0), mesh(new THREE.BoxGeometry(w * 1.14, 0.46, w * 0.45), stone, 0, 6.2 + k * 0.46, 0));
+  }
+  g.add(mesh(new THREE.SphereGeometry(0.42, 16, 10), gold, 0, 10.95, 0), mesh(new THREE.ConeGeometry(0.16, 0.9, 10), gold, 0, 11.7, 0));
+  return bake(g);
+}
+
 // A couple in Nepali dress, greeting travellers with a namaste
 export function makeCouple() {
   const skin = mat(0xb07a52, 0.6);

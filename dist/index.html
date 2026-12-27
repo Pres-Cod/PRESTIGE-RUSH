@@ -2590,6 +2590,32 @@ function makeStupa() {
   return bake(g);
 }
 
+// Carved stone temple in the tapering shikhara style, like Patan's Krishna Mandir
+function makeShikhara() {
+  const stone = mat(0x9a9184, 0.95);
+  const dim = mat(0x6d665c, 0.95);
+  const gold = mat(0xc8952f, 0.35, { metalness: 0.7 });
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(6.4, 0.5, 6.4), dim, 0, 0.25, 0), mesh(new THREE.BoxGeometry(5.4, 0.5, 5.4), stone, 0, 0.75, 0));
+  // Two pillared arcades, then the ribbed spire
+  for (const [y, w] of [[1, 4.4], [3.5, 3.5]]) {
+    g.add(mesh(new THREE.BoxGeometry(w * 0.6, 2.2, w * 0.6), dim, 0, y + 1.1, 0), mesh(new THREE.BoxGeometry(w + 0.5, 0.3, w + 0.5), stone, 0, y + 2.35, 0));
+    for (let k = 0; k < 16; k++) {
+      const side = Math.floor(k / 4);
+      const along = ((k % 4) / 4 - 0.5) * w;
+      const [x, z] = [[along, -w / 2], [w / 2, along], [-along, w / 2], [-w / 2, -along]][side];
+      g.add(mesh(new THREE.CylinderGeometry(0.12, 0.15, 2.2, 8), stone, x, y + 1.1, z));
+      if (k % 4 === 0) g.add(mesh(new THREE.ConeGeometry(0.36, 1.1, 8), stone, x * 0.96, y + 3, z * 0.96));
+    }
+  }
+  for (let k = 0; k < 10; k++) {
+    const w = 2.3 * Math.cos((k / 10) * 1.32);
+    g.add(mesh(new THREE.BoxGeometry(w, 0.46, w), stone, 0, 6.2 + k * 0.46, 0), mesh(new THREE.BoxGeometry(w * 0.45, 0.46, w * 1.14), stone, 0, 6.2 + k * 0.46, 0), mesh(new THREE.BoxGeometry(w * 1.14, 0.46, w * 0.45), stone, 0, 6.2 + k * 0.46, 0));
+  }
+  g.add(mesh(new THREE.SphereGeometry(0.42, 16, 10), gold, 0, 10.95, 0), mesh(new THREE.ConeGeometry(0.16, 0.9, 10), gold, 0, 11.7, 0));
+  return bake(g);
+}
+
 // A couple in Nepali dress, greeting travellers with a namaste
 function makeCouple() {
   const skin = mat(0xb07a52, 0.6);
@@ -2873,16 +2899,32 @@ function makeAnimals() {
 // Everything standing or walking in the road.
 // type says how to beat it: 'truck' (go round), 'low' (jump) or 'high' (duck).
 
+// Dust and mud, heaviest towards the wheels
+function grime(ctx, w, h) {
+  const g = ctx.createLinearGradient(0, h * 0.45, 0, h);
+  g.addColorStop(0, 'rgba(120,98,70,0)');
+  g.addColorStop(1, 'rgba(104,84,60,0.6)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  weather(ctx, w, h, 0.08, 0.25);
+}
+
 const block = (w, h, d, material, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
 
 // How many of each to keep ready. len and top are what the carpet can hit.
 const STOCK = {
-  truck: [['goods', 5, 7, 3.3], ['bus', 6, 7, 3.4], ['tempo', 3, 3.4, 2.6], ['taxi', 3, 4, 1.9], ['cow', 5, 2.6, 2]],
-  low: [['rug', 7, 0.9], ['baskets', 5, 0.9], ['pots', 5, 0.9], ['dog', 6, 0.9], ['monkey', 6, 0.9], ['langur', 5, 0.9]],
-  high: [['gate', 11, 0.9], ['shawls', 9, 0.9], ['bamboo', 8, 0.9]],
+  truck: [
+    ['goods', 6, 7, 3.3], ['bus', 5, 7, 3.4], ['tempo', 3, 3.4, 2.6], ['taxi', 3, 4, 1.9], ['cow', 5, 2.6, 2],
+    ['tractor', 3, 6.6, 2.3], ['rickshaw', 3, 3, 2.4], ['cart', 4, 2.6, 2.4],
+  ],
+  low: [
+    ['rug', 4, 0.9], ['baskets', 4, 0.9], ['pots', 4, 0.9], ['dog', 6, 0.9], ['monkey', 6, 0.9], ['langur', 4, 0.9],
+    ['bricks', 4, 0.9], ['sacks', 4, 0.9], ['roadwork', 4, 0.9],
+  ],
+  high: [['gate', 7, 0.9], ['shawls', 8, 0.9], ['bamboo', 7, 0.9], ['banner', 8, 0.9]],
 };
 const ANIMALS = ['cow', 'dog', 'monkey', 'langur'];
-const VEHICLES = ['goods', 'bus', 'tempo', 'taxi'];
+const VEHICLES = ['goods', 'bus', 'tempo', 'taxi', 'tractor', 'rickshaw'];
 
 function makeObstacles(deliveryMat) {
   const gold = mat(BRAND.goldHex, 0.4, { metalness: 0.3 });
@@ -2915,22 +2957,64 @@ function makeObstacles(deliveryMat) {
   const flower = new THREE.SphereGeometry(0.13, 8, 6);
   const animals = makeAnimals();
 
-  const wheels = (zs, r = 1, width = 1) => zs.map((z) => {
-    const w = mesh(wheel, dark, 0, 0.42 * r, z);
+  const wheels = (zs, r = 1, width = 1) => zs.flatMap((z) => [[dark, r, width], [chrome, r * 0.5, width * 1.02]].map(([m, size, wide]) => {
+    const w = mesh(wheel, m, 0, 0.42 * r, z);
     w.rotation.z = Math.PI / 2;
-    w.scale.set(r, width, r);
+    w.scale.set(size, wide, size);
     return w;
-  });
+  }));
 
-  const trucks = [['#2b5f4c', 'HORN PLEASE'], ['#2c4f78', 'नेपाल घुमौं'], ['#94402c', 'VISIT NEPAL']].map(([c, text]) => ({
-    side: mat(c, 0.38, { metalness: 0.35 }),
+  // Panelled truck sides with hand-painted flowers, borders and road dust
+  const panels = (c) => mat(0xffffff, 0.45, {
+    metalness: 0.2,
+    map: paint(768, 360, (ctx) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 768, 360);
+      ctx.fillStyle = '#e0ad45';
+      ctx.fillRect(0, 0, 768, 16);
+      ctx.fillRect(0, 262, 768, 10);
+      for (let k = 0; k < 5; k++) {
+        const x = 14 + k * 150;
+        ctx.fillStyle = shade(c, 1.35);
+        ctx.fillRect(x, 34, 138, 210);
+        ctx.fillStyle = shade(c, 0.75);
+        ctx.fillRect(x + 9, 43, 120, 192);
+        for (let n = 0; n < 8; n++) {
+          const a = (n / 8) * Math.PI * 2;
+          ctx.fillStyle = n % 2 ? '#f3e7cd' : k % 2 ? '#e8743a' : '#e8c04a';
+          ctx.beginPath();
+          ctx.arc(x + 69 + Math.cos(a) * 32, 139 + Math.sin(a) * 32, 16, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#b02a30';
+        ctx.beginPath();
+        ctx.arc(x + 69, 139, 19, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let x = 0; x < 768; x += 32) {
+        ctx.fillStyle = (x / 32) % 2 ? '#b02a30' : '#f3e7cd';
+        ctx.beginPath();
+        ctx.moveTo(x, 274);
+        ctx.lineTo(x + 16, 304);
+        ctx.lineTo(x + 32, 274);
+        ctx.fill();
+      }
+      grime(ctx, 768, 360);
+    }),
+  });
+  const trucks = [
+    ['#2b5f4c', 'HORN PLEASE'], ['#2c4f78', 'नेपाल घुमौं'], ['#94402c', 'VISIT NEPAL'], ['#5c3a68', 'फेरि भेटौंला'], ['#8a6a1f', 'SLOW DRIVE'],
+  ].map(([c, text]) => ({
+    cab: mat(c, 0.38, { metalness: 0.35 }),
+    side: panels(c),
     back: mat(0xffffff, 0.6, { map: createTruckTexture(c, text) }),
   }));
-  trucks.push({ side: mat(BRAND.navyHex, 0.38, { metalness: 0.35 }), back: deliveryMat });
+  const navy = mat(BRAND.navyHex, 0.38, { metalness: 0.35 });
+  trucks.push({ cab: navy, side: navy, back: deliveryMat });
   const tarp = mat(0x4a5148, 0.95);
 
   // Local buses, painted by route
-  const buses = [['#1f5fa8', '#f1efe8', 'काठमाडौं – पोखरा'], ['#2f7d4f', '#f3e9c9', 'पाटन – थमेल'], ['#b5352f', '#f1efe8', 'काठमाडौं – लुम्बिनी']].map(([main, band, route]) => ({
+  const buses = [['#1f5fa8', '#f1efe8', 'काठमाडौं – पोखरा'], ['#2f7d4f', '#f3e9c9', 'पाटन – थमेल'], ['#b5352f', '#f1efe8', 'काठमाडौं – लुम्बिनी'], ['#d8d4c8', '#1f6f7d', 'भक्तपुर – रत्नपार्क'], ['#c9831f', '#4b1f24', 'जोमसोम – पोखरा']].map(([main, band, route]) => ({
     paint: mat(main, 0.35, { metalness: 0.3 }),
     side: mat(0xffffff, 0.4, {
       map: paint(1024, 384, (ctx) => {
@@ -2951,6 +3035,7 @@ function makeObstacles(deliveryMat) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(route, 512, 227, 900);
+        grime(ctx, 1024, 384);
       }),
     }),
     back: mat(0xffffff, 0.45, {
@@ -2975,6 +3060,7 @@ function makeObstacles(deliveryMat) {
         ctx.fillStyle = '#1b1b1b';
         ctx.font = 'bold 30px "Kohinoor Devanagari", Mangal, sans-serif';
         ctx.fillText('बा २ ख ७०', 192, 364, 130);
+        grime(ctx, 384, 448);
       }),
     }),
   }));
@@ -3007,7 +3093,8 @@ function makeObstacles(deliveryMat) {
   const build = {
     goods: (g, i) => {
       const t = trucks[i % trucks.length];
-      g.add(block(2.15, 2.3, 5.1, [t.side, t.side, t.side, t.side, t.back, t.side], 0, 1.75, 0.95), block(2.05, 1.9, 1.5, t.side, 0, 1.5, -2.6));
+      g.add(block(2.15, 2.3, 5.1, [t.side, t.side, t.cab, dark, t.back, t.cab], 0, 1.75, 0.95), block(2.05, 1.9, 1.5, t.cab, 0, 1.5, -2.6));
+      g.add(block(2.08, 0.6, 0.9, glass, 0, 1.95, -2.75), block(1.8, 0.35, 1, t.cab, 0, 2.6, -2.5));
       g.add(block(2.22, 0.1, 5.2, tarp, 0, 2.94, 0.95), block(2.26, 0.12, 0.12, gold, 0, 2.92, 3.5), block(2.15, 0.22, 0.2, dark, 0, 0.5, 3.45));
       for (const x of [-0.82, 0.82]) g.add(block(0.3, 0.2, 0.06, red, x, 0.78, 3.52));
       g.add(...wheels([-2.4, 1.2, 2.5]));
@@ -3053,6 +3140,105 @@ function makeObstacles(deliveryMat) {
       g.add(block(1.5, 0.14, 0.14, dark, 0, 0.5, 1.82), block(0.5, 0.18, 0.05, gold, 0, 0.7, 1.87), ...wheels([-1.15, 1.15], 0.72, 0.68));
       for (const x of [-0.62, 0.62]) g.add(block(0.24, 0.17, 0.08, red, x, 0.86, 1.72));
     },
+    // Tractor hauling a trailer of sand, driver up on the seat
+    tractor: (g, i) => {
+      const bodywork = mat([0xb0312b, 0x2a5f9e, 0x3d7a3f][i % 3], 0.4, { metalness: 0.3 });
+      const sand = mat(0xc2a676, 1);
+      const pile = mesh(new THREE.SphereGeometry(1, 20, 12), sand, 0, 1.35, 1.6);
+      pile.scale.set(0.95, 0.75, 1.65);
+      g.add(pile, block(2.05, 0.16, 3.6, bodywork, 0, 0.92, 1.6), ...wheels([1.5], 1.1, 0.92));
+      for (const x of [-1, 1]) g.add(block(0.08, 0.6, 3.6, bodywork, x, 1.25, 1.6));
+      for (const z of [-0.2, 3.4]) g.add(block(2.05, 0.6, 0.08, bodywork, 0, 1.25, z));
+      g.add(block(1.5, 0.22, 0.05, sign, 0, 1.25, 3.46));
+      g.add(block(0.75, 0.6, 1.5, bodywork, 0, 1.15, -2.6), block(0.6, 0.1, 0.5, dark, 0, 1.2, -1.5), block(0.08, 0.9, 0.08, dark, 0.25, 1.9, -2.7), ...wheels([-1.6], 1.45, 0.78), ...wheels([-3], 0.8, 0.6));
+      for (const x of [-0.72, 0.72]) g.add(block(0.4, 0.08, 1.1, bodywork, x, 1.5, -1.6));
+      g.add(mesh(new THREE.CapsuleGeometry(0.2, 0.4, 6, 14), shirt, 0, 1.65, -1.5), mesh(new THREE.SphereGeometry(0.16, 14, 12), skin, 0, 2.14, -1.5), mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.16, 16), shawls[4], 0, 2.3, -1.5));
+    },
+    // Thamel cycle rickshaw with its painted hood
+    rickshaw: (g, i) => {
+      const hood = mesh(new THREE.CylinderGeometry(0.72, 0.72, 1.25, 18, 1, true, -0.4, Math.PI + 0.5), shawls[i % 4], 0, 1.5, 0.75);
+      hood.rotation.set(0, 0, Math.PI / 2);
+      hood.scale.set(1, 1, 1);
+      const rim = new THREE.TorusGeometry(0.44, 0.04, 8, 26);
+      for (const [x, z] of [[-0.72, 0.8], [0.72, 0.8], [0, -1.05]]) {
+        const w = mesh(rim, dark, x, 0.48, z);
+        w.rotation.y = Math.PI / 2;
+        g.add(w, block(0.03, 0.84, 0.03, chrome, x, 0.48, z), block(0.03, 0.03, 0.84, chrome, x, 0.48, z));
+      }
+      g.add(hood, block(1.25, 0.3, 0.7, shawls[(i + 1) % 4], 0, 0.95, 0.65), block(1.2, 0.08, 1, wood, 0, 0.62, 0.6), block(0.06, 0.06, 1.9, chrome, 0, 0.75, -0.3), block(0.05, 0.7, 0.05, chrome, 0, 0.95, -0.95));
+      g.add(block(0.62, 0.04, 0.04, chrome, 0, 1.3, -0.95), block(0.22, 0.08, 0.3, dark, 0, 1.05, -0.35), block(1.1, 0.2, 0.05, gold, 0, 0.72, 1.2));
+      g.add(mesh(new THREE.CapsuleGeometry(0.17, 0.42, 6, 14), shirt, 0, 1.45, -0.4), mesh(new THREE.SphereGeometry(0.15, 14, 12), skin, 0, 1.92, -0.42), mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.15, 16), shawls[4], 0, 2.07, -0.42));
+    },
+    // Fruit seller's handcart
+    cart: (g, i) => {
+      const fruits = [orange, greens, mat(0xc8342b, 0.5), mat(0xe6c235, 0.55)];
+      g.add(block(1.7, 0.1, 2.2, wood, 0, 0.92, 0), block(1.7, 0.2, 0.06, wood, 0, 1.03, 1.1), block(0.06, 0.2, 2.2, wood, 0.85, 1.03, 0), block(0.06, 0.2, 2.2, wood, -0.85, 1.03, 0));
+      const rim = new THREE.TorusGeometry(0.36, 0.045, 8, 24);
+      for (const x of [-0.92, 0.92]) for (const z of [-0.72, 0.72]) {
+        const w = mesh(rim, dark, x, 0.4, z);
+        w.rotation.y = Math.PI / 2;
+        g.add(w, block(0.03, 0.7, 0.04, wood, x, 0.4, z), block(0.03, 0.04, 0.7, wood, x, 0.4, z), block(0.06, 0.5, 0.06, wood, x * 0.88, 0.65, z));
+      }
+      for (let k = 0; k < 4; k++) {
+        for (let n = 0; n < 16; n++) {
+          const a = n * 2.4;
+          const r = Math.sqrt(n) * 0.095;
+          g.add(mesh(new THREE.SphereGeometry(0.1, 9, 7), fruits[(k + i) % 4], (k % 2 ? 0.42 : -0.42) + Math.cos(a) * r, 1.06 + (0.38 - r) * 0.6, (k > 1 ? 0.52 : -0.5) + Math.sin(a) * r));
+        }
+      }
+      g.add(block(0.05, 1.4, 0.05, bamboo, 0, 1.6, 0), mesh(new THREE.ConeGeometry(1.15, 0.4, 12, 1, true), shawls[i % 4], 0, 2.35, 0));
+    },
+    // Kiln bricks stacked for a building site
+    bricks: (g) => {
+      for (let y = 0; y < 5; y++) {
+        for (let k = 0; k < 8 - (y > 3 ? 3 : 0); k++) {
+          const b = block(0.27, 0.13, 0.62, clay, -0.98 + k * 0.285 + (y % 2) * 0.03, 0.07 + y * 0.145, (Math.random() - 0.5) * 0.1);
+          b.rotation.y = (Math.random() - 0.5) * 0.12;
+          g.add(b);
+        }
+      }
+      for (const [x, z] of [[-0.7, 0.62], [0.35, 0.7], [0.9, 0.58]]) {
+        const b = block(0.27, 0.13, 0.5, clay, x, 0.07, z);
+        b.rotation.y = x * 2;
+        g.add(b);
+      }
+    },
+    sacks: (g) => {
+      const jute = mat(0xb79f74, 1);
+      for (const [x, y, z] of [[-0.8, 0.22, 0], [0, 0.22, 0.05], [0.8, 0.22, 0], [-0.4, 0.55, 0], [0.42, 0.55, 0.04]]) {
+        const m = mesh(new THREE.SphereGeometry(0.44, 16, 12), jute, x, y, z);
+        m.scale.set(1.02, 0.5, 0.75);
+        m.rotation.y = x;
+        g.add(m, block(0.05, 0.12, 0.12, wicker, x + 0.44, y + 0.02, z));
+      }
+    },
+    // Road repair: striped barrier, cones and a heap of gravel
+    roadwork: (g) => {
+      const tape = mat(0xffffff, 0.7, {
+        map: paint(256, 48, (ctx) => {
+          ctx.fillStyle = '#f3efe6';
+          ctx.fillRect(0, 0, 256, 48);
+          ctx.fillStyle = '#c8342b';
+          for (let x = -48; x < 256; x += 64) {
+            ctx.beginPath();
+            ctx.moveTo(x, 48);
+            ctx.lineTo(x + 32, 48);
+            ctx.lineTo(x + 64, 0);
+            ctx.lineTo(x + 32, 0);
+            ctx.fill();
+          }
+        }),
+      });
+      g.add(block(2, 0.28, 0.06, tape, 0, 0.74, 0), block(2, 0.2, 0.06, tape, 0, 0.36, 0));
+      for (const x of [-0.85, 0.85]) g.add(block(0.08, 0.9, 0.08, wood, x, 0.45, 0), block(0.08, 0.08, 0.7, wood, x, 0.05, 0));
+      for (const x of [-0.45, 0.5]) g.add(mesh(new THREE.ConeGeometry(0.16, 0.55, 14), orange, x, 0.32, 0.42), block(0.4, 0.05, 0.4, orange, x, 0.03, 0.42), mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.12, 14), shirt, x, 0.33, 0.42));
+      const rubble = mat(0x86807a, 1);
+      for (let k = 0; k < 22; k++) {
+        const m = mesh(new THREE.DodecahedronGeometry(0.07 + Math.random() * 0.09), rubble, (Math.random() - 0.5) * 1.9, 0.08 + Math.random() * 0.14, -0.35 - Math.random() * 0.3);
+        m.rotation.set(k, k * 2, 0);
+        g.add(m);
+      }
+    },
     rug: (g) => {
       const r = mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.35, 20), [roll, cap, cap], 0, 0.46, 0);
       r.rotation.z = Math.PI / 2;
@@ -3095,6 +3281,30 @@ function makeObstacles(deliveryMat) {
       for (let k = 0; k < 4; k++) g.add(mesh(cloth, shawls[(k + i) % 5], -0.84 + k * 0.56, 2.43, 0));
       g.add(block(1.3, 0.36, 0.05, sign, 0, 3.3, 0.05));
     },
+    // Festival banner slung low between two bamboo poles
+    banner: (g, i) => {
+      const [text, back] = [['शुभ यात्रा', '#9c2430'], ['नमस्ते', '#1f4f8a'], ['शुभ दीपावली', '#5a2f6b'], ['VISIT NEPAL', '#1d6b52']][i % 4];
+      const face = mat(0xffffff, 0.9, {
+        map: paint(512, 256, (ctx) => {
+          ctx.fillStyle = back;
+          ctx.fillRect(0, 0, 512, 256);
+          ctx.strokeStyle = '#e8b84b';
+          ctx.lineWidth = 10;
+          ctx.strokeRect(14, 14, 484, 228);
+          ctx.fillStyle = '#fff6e2';
+          ctx.font = 'bold 84px "Kohinoor Devanagari", "Noto Sans Devanagari", Mangal, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, 256, 134, 440);
+        }),
+      });
+      for (const x of [-1.2, 1.2]) g.add(mesh(new THREE.CylinderGeometry(0.05, 0.075, 3.9, 10), bamboo, x, 1.95, 0), mesh(new THREE.ConeGeometry(0.3, 0.9, 8), greens, x, 4.1, 0));
+      g.add(block(2.35, 1.25, 0.05, face, 0, 2.55, 0));
+      for (let k = 0; k < 13; k++) {
+        const x = -1.14 + k * 0.19;
+        g.add(mesh(flower, marigold[k % 2], x, 1.84 - Math.sin((k / 12) * Math.PI) * 0.08, 0.05), mesh(flower, marigold[(k + 1) % 2], x, 3.28 - Math.sin((k / 12) * Math.PI) * 0.12, 0.05));
+      }
+    },
     // Builders' bamboo scaffold, with a langur sitting on top
     bamboo: (g) => {
       const pole = (len, x, y, z, across) => {
@@ -3131,12 +3341,14 @@ function makeObstacles(deliveryMat) {
   return pools;
 }
 
-// Building types beyond the brick townhouse: painted concrete, Rana-era stucco and stone lodges.
+// Four styles of building: Newari brick, painted concrete, Rana-era stucco and stone lodges.
+// Each is made many times with different details, then restyled whenever it is reused.
 
 const W = 512;
 const H = 768;
 const DEVANAGARI = '"Kohinoor Devanagari", "Noto Sans Devanagari", Mangal, sans-serif';
-const SHOPS = [['मम घर', '#b5352f'], ['चिया पसल', '#2f6b45'], ['Guest House', '#1f4f8a'], ['Trekking Gear', '#c2701c'], ['पुस्तक पसल', '#5a2f6b'], ['Thakali Kitchen', '#8e2437']];
+const SHOPS = [['मम घर', '#b5352f'], ['चिया पसल', '#2f6b45'], ['Guest House', '#1f4f8a'], ['Trekking Gear', '#c2701c'], ['पुस्तक पसल', '#5a2f6b'], ['Thakali Kitchen', '#8e2437'],
+  ['Pashmina House', '#23566b'], ['किराना पसल', '#7a5a1e'], ['Momo Corner', '#a8402a'], ['Himal Travels', '#255f8c'], ['सुनचाँदी पसल', '#6b2434'], ['Coffee & Lassi', '#4b3a2a']];
 
 // Draws colour and height together, then returns a finished wall material
 function facade(draw, roughness = 0.88) {
@@ -3263,81 +3475,405 @@ function lodgeFront(seed) {
 }
 
 const slab = (w, h, d, material, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
+const rand = (lo, hi) => lo + Math.random() * (hi - lo);
+const any = (list) => list[Math.floor(Math.random() * list.length)];
 
-// Returns builders of (index, side); every building sits on a 6 x 8.8 m plot
+// Rows of overlapping clay tiles
+function tileMaterial(colour) {
+  const [c, ctx] = canvas(256, 256);
+  const [hc, hctx] = canvas(256, 256);
+  for (let y = 0; y < 256; y += 16) {
+    for (let x = -8; x < 256; x += 16) {
+      const ox = x + ((y / 16) % 2) * 8;
+      ctx.fillStyle = shade(colour, rand(0.65, 1.2));
+      ctx.fillRect(ox, y, 15, 16);
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.fillRect(ox, y + 13, 15, 3);
+      const g = hctx.createLinearGradient(0, y, 0, y + 16);
+      g.addColorStop(0, grey(70));
+      g.addColorStop(1, grey(240));
+      hctx.fillStyle = g;
+      hctx.fillRect(ox, y, 15, 16);
+    }
+  }
+  weather(ctx, 256, 256, 0.15, 0.5);
+  const m = new THREE.MeshStandardMaterial({ map: texture(c), normalMap: normalMap(hc, 2.5), roughness: 0.95 });
+  for (const t of [m.map, m.normalMap]) t.repeat.set(2, 1);
+  return m;
+}
+
+// Hand-painted sign that hangs out over the pavement
+function bladeTexture([name, back]) {
+  const [c, ctx] = canvas(256, 128);
+  ctx.fillStyle = back;
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.strokeStyle = 'rgba(255,246,226,0.8)';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(8, 8, 240, 112);
+  signText(ctx, name, 128, 66, 40, 220);
+  weather(ctx, 256, 128, 0.1, 0.3);
+  return mat(0xffffff, 0.8, { map: texture(c) });
+}
+
+// How many of each style to build; enough that a whole street never runs out
+const STREET_STOCK = { newari: 24, modern: 16, palace: 6, lodge: 14 };
+
+// Everything faces -x on a 6 x 8.8 m plot. restyle() gives a used building a new look.
 function makeBuildings() {
-  const paints = ['#d9a08c', '#8fb3a8', '#dcc27a', '#a9b7cf'];
-  const concrete = paints.map((c, i) => ({ front: concreteFront(c, i * 2 + 1), wall: mat(c, 0.92) }));
   const ledge = mat(0xcfc9bd, 0.9);
   const steel = mat(0x4b5057, 0.5, { metalness: 0.5 });
-  const tank = mat(0x17181a, 0.5);
-  const rana = { front: ranaFront(), wall: mat(0xe4dccb, 0.9) };
-  const lodges = [0, 1, 2].map(lodgeFront);
-  const stone = mat(0x86837c, 0.95);
-  const tin = [mat(0x2f6ea3, 0.45, { metalness: 0.4 }), mat(0x3b7a5c, 0.45, { metalness: 0.4 }), mat(0xa5442f, 0.45, { metalness: 0.4 })];
+  const plastic = mat(0x17181a, 0.5);
+  const panel = mat(0x1b2f57, 0.15, { metalness: 0.6 });
+  const leaf = mat(0x48702f, 0.95);
+  const bloom = mat(0xd8542f, 0.9);
+  const pot = mat(0xa9522f, 0.9);
+  const unit = mat(0xdedcd4, 0.6);
+  const wood = woodMaterial(0x4b2d1d);
+  const cloths = [0xb8433c, 0x3f7f9b, 0xe6e1d2, 0xd9a63a, 0x5f7f4b].map((c) => mat(c, 0.95, { side: THREE.DoubleSide }));
+  const tiles = ['#7d4433', '#6b4a3c', '#8a5138'].map(tileMaterial);
+  const signs = SHOPS.map(bladeTexture);
+  const flags = [0x2a69b8, 0xf8f5ef, 0xd13b40, 0x2e8b57, 0xf2c138].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
 
-  const shell = (h, front, wall, side) => {
-    const mats = [wall, wall, wall, wall, wall, wall];
-    mats[side > 0 ? 1 : 0] = front;
-    return slab(6, h, 8.8, mats, 0, h / 2, 0);
+  const bricksFront = ['#8f4a35', '#a8704a', '#7d4a40', '#96897a', '#b08a62'].map((c, i) => [houseMaterial(c, i), brickMaterial(c)]);
+  const paints = ['#d9a08c', '#8fb3a8', '#dcc27a', '#a9b7cf', '#d8d2c4', '#c98f7a'].map((c, i) => [concreteFront(c, i * 2 + 1), mat(c, 0.92)]);
+  const stucco = [[ranaFront(), mat(0xe4dccb, 0.9)]];
+  const stones = [0, 1, 2].map((i) => [lodgeFront(i), brickMaterial('#8d8a83')]);
+  const tin = [0x2f6ea3, 0x3b7a5c, 0xa5442f, 0x7f8a90].map((c) => mat(c, 0.45, { metalness: 0.4 }));
+
+  // ---- Details ----
+  const flowerPot = (x, y, z) => {
+    const s = rand(0.7, 1.2);
+    const g = [mesh(new THREE.CylinderGeometry(0.15 * s, 0.1 * s, 0.24 * s, 10), pot, x, y + 0.12 * s, z)];
+    for (let k = 0; k < 4; k++) g.push(mesh(new THREE.IcosahedronGeometry(rand(0.1, 0.17) * s, 1), k ? leaf : any([leaf, bloom]), x + rand(-0.1, 0.1), y + rand(0.3, 0.5) * s, z + rand(-0.1, 0.1)));
+    return g;
   };
-
-  const modern = (i, side) => {
-    const g = new THREE.Group();
-    const c = concrete[(i + (side > 0 ? 2 : 0)) % concrete.length];
-    const h = 8.6 + (i % 3) * 1.3;
-    const parts = new THREE.Group();
-    for (const [x, z, w, d] of [[0, 4.35, 6.2, 0.18], [0, -4.35, 6.2, 0.18], [3, 0, 0.18, 8.8], [-3, 0, 0.18, 8.8]]) parts.add(slab(w, 0.8, d, c.wall, x, h + 0.35, z));
-    // Balconies with railings on both upper floors
-    for (const y of [h * 0.375, h * 0.7]) {
-      const x = -side * 3.45;
-      parts.add(slab(1, 0.16, 6.6, ledge, x, y, 0), slab(0.06, 0.06, 6.6, steel, x - side * 0.46, y + 0.95, 0));
-      for (let k = 0; k <= 16; k++) parts.add(slab(0.035, 0.9, 0.035, steel, x - side * 0.46, y + 0.5, -3.25 + k * 0.406));
+  const laundry = (x, y, z0, z1) => {
+    const line = [slab(0.02, 0.02, z1 - z0, steel, x, y, (z0 + z1) / 2)];
+    for (let z = z0 + 0.3; z < z1 - 0.3; z += rand(0.55, 0.9)) {
+      const h = rand(0.5, 0.95);
+      const m = mesh(new THREE.PlaneGeometry(rand(0.35, 0.55), h), any(cloths), x, y - h / 2, z);
+      m.rotation.y = Math.PI / 2 + rand(-0.2, 0.2);
+      line.push(m);
     }
-    // Rooftop water tank, as on every Kathmandu roof
-    parts.add(slab(1.5, 0.9, 1.5, ledge, side * 0.8, h + 0.5, -2), mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.5, 18), tank, side * 0.8, h + 1.7, -2));
-    for (const [x, z] of [[-2.7, 4], [2.7, 4], [-2.7, -4], [2.7, -4]]) parts.add(slab(0.05, 1.5, 0.05, steel, x, h + 1.2, z));
-    g.add(shell(h, c.front, c.wall, side), bake(parts));
-    return g;
+    return line;
+  };
+  const blade = (y) => {
+    const z = any([-3.2, 3.2]);
+    return [slab(1.3, 0.65, 0.09, any(signs), -3.75, y, z), slab(1.4, 0.05, 0.05, steel, -3.7, y + 0.38, z)];
+  };
+  const rooftop = (h) => {
+    const out = [];
+    const z = rand(-2.6, 2.6);
+    if (Math.random() < 0.75) {
+      out.push(slab(1.5, 0.9, 1.5, ledge, 1, h + 0.5, z), mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.5, 18), plastic, 1, h + 1.7, z), mesh(new THREE.CylinderGeometry(0.28, 0.6, 0.25, 18), plastic, 1, h + 2.55, z));
+    }
+    if (Math.random() < 0.5) {
+      const p = slab(1.5, 0.06, 2.2, panel, -1.2, h + 0.9, -z);
+      p.rotation.z = 0.5;
+      out.push(p, slab(0.06, 0.9, 1.8, steel, -0.7, h + 0.5, -z));
+    }
+    if (Math.random() < 0.6) out.push(...laundry(-2.2, h + 1.7, -3.4, 3));
+    if (Math.random() < 0.5) {
+      for (let k = 0; k < 12; k++) out.push(mesh(new THREE.PlaneGeometry(0.3, 0.32), flags[k % 5], -2.9 + k * 0.5, h + 2.2 - Math.sin((k / 11) * Math.PI) * 0.5, 4.2));
+    }
+    for (let k = 0; k < 4; k++) if (Math.random() < 0.6) out.push(...flowerPot(-2.7, h + 0.75, rand(-3.8, 3.8)));
+    return out;
   };
 
-  const palace = (i, side) => {
-    const h = 9.4;
-    const parts = new THREE.Group();
-    parts.add(slab(6.7, 0.35, 9.4, rana.wall, 0, h + 0.1, 0), slab(6.4, 0.18, 0.14, rana.wall, 0, h + 1.05, 4.5), slab(0.16, 0.18, 9.1, rana.wall, -side * 3.1, h + 1.05, 0));
-    for (let k = 0; k < 15; k++) parts.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.75, 8), rana.wall, -side * 3.1, h + 0.62, -4.3 + k * 0.614));
-    const gable = mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.3, 3), rana.wall, -side * 2.9, h + 1.3, 0);
-    gable.rotation.set(0, 0, Math.PI / 2);
-    gable.scale.set(0.8, 1, 1.4);
-    parts.add(gable);
+  // Walls get their own copy of the materials so each building can be tinted separately
+  const start = (list, index, h) => {
+    const [front, wall] = list[index % list.length].map((m) => m.clone());
     const g = new THREE.Group();
-    g.add(shell(h, rana.front, rana.wall, side), bake(parts));
+    g.add(slab(6, h, 8.8, [wall, front, wall, wall, wall, wall], 0, h / 2, 0));
+    g.userData = { design: index % list.length, tints: [front, wall].map((m) => [m, m.color.clone()]) };
     return g;
   };
-
-  const lodge = (i, side) => {
-    const h = 5.2;
-    const k = (i + (side > 0 ? 1 : 0)) % 3;
+  // Pitched roof with its ridge along the street, closed at both ends
+  const pitched = (g, h, roof, wall, slope, rise) => {
     const parts = new THREE.Group();
-    // Pitched tin roof, ridge along the street
+    const run = 3.75;
     for (const s of [-1, 1]) {
-      const pane = slab(4.1, 0.1, 9.8, tin[k], s * 1.75, h + 0.85, 0);
-      pane.rotation.z = -s * 0.46;
+      const pane = slab(run / Math.cos(slope), 0.14, 9.9, roof, (s * run) / 2, h + rise - (Math.tan(slope) * run) / 2, 0);
+      pane.rotation.z = -s * slope;
       parts.add(pane);
     }
-    for (const z of [-4.3, 4.3]) {
-      const end = new THREE.Shape([new THREE.Vector2(-3, 0), new THREE.Vector2(3, 0), new THREE.Vector2(0, 1.55)]);
-      const m = new THREE.Mesh(new THREE.ShapeGeometry(end), stone);
+    parts.add(slab(0.35, 0.18, 9.9, roof, 0, h + rise + 0.03, 0));
+    const top = rise - 0.08;
+    const gable = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-3, 0), new THREE.Vector2(3, 0), new THREE.Vector2(3, Math.max(0, top - 3 * Math.tan(slope))), new THREE.Vector2(0, top), new THREE.Vector2(-3, Math.max(0, top - 3 * Math.tan(slope)))]));
+    for (const z of [-4.39, 4.39]) {
+      const m = new THREE.Mesh(gable, wall);
       m.position.set(0, h, z);
       if (z < 0) m.rotation.y = Math.PI;
       parts.add(m);
     }
-    parts.add(slab(0.7, 1.7, 0.7, stone, side * 1.4, h + 1.3, -2.6));
-    const g = new THREE.Group();
-    g.add(shell(h, lodges[k], stone, side), bake(parts));
-    return g;
+    return parts;
   };
-  return { modern, palace, lodge };
+
+  const build = {
+    newari: (i) => {
+      const h = 6.6 + (i % 5) * 0.75;
+      const g = start(bricksFront, i, h);
+      const parts = pitched(g, h, tiles[i % 3], g.userData.tints[1][0], 0.42, 1.75);
+      // Carved struts under the eaves
+      for (let k = 0; k < 8; k++) {
+        const strut = slab(0.09, 1, 0.12, wood, -3.3, h - 0.35, -3.9 + k * 1.115);
+        strut.rotation.z = 0.6;
+        parts.add(strut);
+      }
+      if (i % 3 === 0) {
+        // Projecting san jhya window
+        const y = h * 0.66;
+        parts.add(slab(0.75, 1.9, 2.7, wood, -3.35, y, 0), slab(1, 0.14, 3.1, wood, -3.4, y + 1, 0), slab(0.95, 0.12, 2.9, wood, -3.4, y - 1, 0));
+        for (let k = 0; k < 9; k++) parts.add(slab(0.05, 1.5, 0.05, ledge, -3.75, y, -1.15 + k * 0.288));
+      }
+      if (i % 2) parts.add(...blade(rand(3.3, 3.8)));
+      if (i % 4 === 1) for (let k = 0; k < 3; k++) parts.add(...flowerPot(-3.35, 0, -3.4 + k * 0.5));
+      if (i % 4 === 2) parts.add(...laundry(-3.35, h * 0.66, -3.8, -0.9));
+      g.add(bake(parts));
+      return g;
+    },
+    modern: (i) => {
+      const h = 8.4 + (i % 4) * 1.2;
+      const g = start(paints, i, h);
+      const wall = g.userData.tints[1][0];
+      const parts = new THREE.Group();
+      for (const [x, z, w, d] of [[0, 4.35, 6.2, 0.18], [0, -4.35, 6.2, 0.18], [3, 0, 0.18, 8.8], [-3, 0, 0.18, 8.8]]) parts.add(slab(w, 0.8, d, wall, x, h + 0.35, z));
+      for (const [row, y] of [h * 0.375, h * 0.7].entries()) {
+        const long = (i + row) % 3 ? 6.6 : 3;
+        parts.add(slab(1, 0.16, long, ledge, -3.45, y, 0), slab(0.06, 0.06, long, steel, -3.91, y + 0.95, 0));
+        for (let z = -long / 2 + 0.05; z <= long / 2; z += 0.4) parts.add(slab(0.035, 0.9, 0.035, steel, -3.91, y + 0.5, z));
+        for (let k = 0; k < 3; k++) if (Math.random() < 0.65) parts.add(...flowerPot(-3.7, y + 0.08, rand(-long / 2 + 0.3, long / 2 - 0.3)));
+        if (Math.random() < 0.5) parts.add(...laundry(-3.7, y + 1.9, -long / 2, long / 2));
+        if (Math.random() < 0.6) parts.add(slab(0.35, 0.6, 0.9, unit, -3.2, y - 0.6, any([-3.7, 3.7])));
+      }
+      // Drainpipe and unfinished columns waiting for another floor
+      parts.add(slab(0.1, h, 0.1, unit, -3.06, h / 2, any([-4.2, 4.2])), ...blade(rand(2.9, 3.4)), ...rooftop(h));
+      for (const [x, z] of [[-2.7, 4], [2.7, 4], [-2.7, -4], [2.7, -4]]) {
+        if (i % 2) parts.add(slab(0.3, 0.9, 0.3, ledge, x, h + 1.1, z));
+        for (const o of [-0.08, 0.08]) parts.add(slab(0.03, 1.8, 0.03, steel, x + o, h + 1.3, z + o));
+      }
+      g.add(bake(parts));
+      return g;
+    },
+    palace: (i) => {
+      const h = 8.8 + (i % 3) * 0.8;
+      const g = start(stucco, i, h);
+      const wall = g.userData.tints[1][0];
+      const parts = new THREE.Group();
+      parts.add(slab(6.7, 0.35, 9.4, wall, 0, h + 0.1, 0), slab(6.4, 0.18, 0.14, wall, 0, h + 1.05, 4.5), slab(0.16, 0.18, 9.1, wall, -3.1, h + 1.05, 0));
+      for (let k = 0; k < 15; k++) parts.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.75, 8), wall, -3.1, h + 0.62, -4.3 + k * 0.614));
+      if (i % 2) {
+        // Pediment over the centre
+        const gable = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-2.4, 0), new THREE.Vector2(2.4, 0), new THREE.Vector2(0, 1.2)])), wall);
+        gable.position.set(-3.2, h + 1.1, 0);
+        gable.rotation.y = -Math.PI / 2;
+        parts.add(gable);
+      } else for (const z of [-4.3, 0, 4.3]) parts.add(mesh(new THREE.SphereGeometry(0.26, 14, 10), wall, -3.1, h + 1.35, z));
+      for (let k = 0; k < 4; k++) parts.add(...flowerPot(-3.4, 0, -3.6 + k * 2.4));
+      g.add(bake(parts));
+      return g;
+    },
+    lodge: (i) => {
+      const h = 4.8 + (i % 3) * 0.5;
+      const g = start(stones, i, h);
+      const parts = pitched(g, h, tin[i % 4], g.userData.tints[1][0], 0.4, 1.6);
+      parts.add(slab(0.7, 1.7, 0.7, g.userData.tints[1][0], 1.4, h + 1.1, any([-2.6, 2.6])));
+      // Firewood, a bench and drying laundry out front
+      if (i % 2) for (let k = 0; k < 24; k++) {
+        const log = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.7, 7), wood, -3.4, 0.1 + Math.floor(k / 8) * 0.17, -3.9 + (k % 8) * 0.19);
+        log.rotation.z = Math.PI / 2;
+        parts.add(log);
+      } else parts.add(slab(0.5, 0.08, 2, wood, -3.5, 0.5, 2.9), slab(0.4, 0.5, 0.1, wood, -3.5, 0.25, 2.1), slab(0.4, 0.5, 0.1, wood, -3.5, 0.25, 3.7));
+      if (i % 3 === 0) parts.add(...laundry(-3.5, 2.3, -3.8, -0.8));
+      for (let k = 0; k < 3; k++) parts.add(...flowerPot(-3.35, 0, 1.2 - k * 0.45));
+      for (let k = 0; k < 14; k++) parts.add(mesh(new THREE.PlaneGeometry(0.3, 0.3), flags[k % 5], -3.6, h - 0.1 - Math.sin((k / 13) * Math.PI) * 0.4, -4.4 + k * 0.67));
+      g.add(bake(parts));
+      return g;
+    },
+  };
+
+  const stock = {};
+  for (const [style, count] of Object.entries(STREET_STOCK)) {
+    stock[style] = Array.from({ length: count }, (_, i) => {
+      const b = build[style](i);
+      b.userData.style = style;
+      return b;
+    });
+  }
+  return {
+    // A free building of this style, unlike its neighbour, with fresh proportions and colour
+    take(style, neighbour) {
+      const free = stock[style];
+      if (!free.length) return null;
+      const unlike = free.filter((b) => b.userData.style !== neighbour?.style || b.userData.design !== neighbour?.design);
+      const b = any(unlike.length ? unlike : free);
+      free.splice(free.indexOf(b), 1);
+      b.scale.set(rand(0.92, 1.03), rand(0.88, 1.14), rand(0.9, 1.04));
+      const warm = rand(-0.07, 0.07);
+      const light = rand(0.78, 1.06);
+      for (const [m, base] of b.userData.tints) m.color.setRGB(base.r * (light + warm), base.g * light, base.b * (light - warm));
+      return b;
+    },
+    give(b) {
+      b.removeFromParent();
+      stock[b.userData.style].push(b);
+    },
+  };
+}
+
+// Things and people along the pavement: parked motorbikes, stalls, prayer wheels and walkers.
+
+const part = (w, h, d, material, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
+const globe = (r, material, x, y, z) => mesh(new THREE.SphereGeometry(r, 12, 9), material, x, y, z);
+const post = (r, h, material, x, y, z) => mesh(new THREE.CylinderGeometry(r, r, h, 10), material, x, y, z);
+
+function makeRoadside() {
+  const rubber = mat(0x18181a, 0.85);
+  const steel = mat(0xaeb2b6, 0.3, { metalness: 0.8 });
+  const wood = mat(0x6b4529, 0.85);
+  const sack = mat(0xb79f74, 1);
+  const brass = mat(0xc08a2c, 0.35, { metalness: 0.75 });
+  const plaster = mat(0xe9e2d2, 0.9);
+  const maroon = mat(0x7c2326, 0.85);
+  const fruit = [0xf07f1c, 0xc8342b, 0xe6c235, 0x6d9a35].map((c) => mat(c, 0.55));
+  const spokes = new THREE.TorusGeometry(0.3, 0.065, 8, 22);
+
+  const motorbike = (colour) => {
+    const g = new THREE.Group();
+    const body = mat(colour, 0.25, { metalness: 0.4 });
+    for (const z of [-0.65, 0.65]) {
+      const w = mesh(spokes, rubber, 0, 0.36, z);
+      w.rotation.y = Math.PI / 2;
+      const hub = post(0.2, 0.05, steel, 0, 0.36, z);
+      hub.rotation.z = Math.PI / 2;
+      g.add(w, hub);
+    }
+    const tank = globe(0.22, body, 0, 0.88, 0.18);
+    tank.scale.set(0.75, 0.75, 1.35);
+    const fork = post(0.035, 0.8, steel, 0, 0.72, 0.6);
+    fork.rotation.x = -0.35;
+    const bars = post(0.025, 0.7, rubber, 0, 1.12, 0.45);
+    bars.rotation.z = Math.PI / 2;
+    g.add(tank, fork, bars, part(0.24, 0.1, 0.72, rubber, 0, 0.86, -0.34), part(0.26, 0.32, 0.42, steel, 0, 0.5, 0.05), part(0.16, 0.2, 0.4, body, 0, 0.74, -0.62), globe(0.1, steel, 0, 0.98, 0.62), part(0.07, 0.08, 0.7, steel, 0.16, 0.36, -0.4));
+    g.rotation.z = 0.12;
+    const out = new THREE.Group();
+    out.add(g);
+    return out;
+  };
+  const bikes = () => {
+    const g = new THREE.Group();
+    [0xa3242a, 0x1d3f7a, 0x222428].forEach((c, k) => {
+      const b = motorbike(c);
+      b.position.z = (k - 1) * 0.95;
+      b.rotation.y = 1.25;
+      g.add(b);
+    });
+    return bake(g);
+  };
+  const stall = (colour) => {
+    const g = new THREE.Group();
+    const canopy = mat(colour, 0.9, { side: THREE.DoubleSide });
+    g.add(part(1.1, 0.1, 2.2, wood, 0, 0.85, 0), part(1, 0.5, 2.1, wood, 0, 0.55, 0), post(0.035, 2.3, steel, 0, 1.6, 0), mesh(new THREE.ConeGeometry(1.45, 0.5, 10, 1, true), canopy, 0, 2.75, 0));
+    for (let k = 0; k < 4; k++) {
+      for (let n = 0; n < 14; n++) {
+        const a = n * 2.4;
+        const r = 0.045 * n ** 0.62 * 1.6;
+        g.add(globe(0.085, fruit[k], Math.cos(a) * r, 0.97 + (0.24 - r) * 0.55, -0.8 + k * 0.53 + Math.sin(a) * r));
+      }
+    }
+    return bake(g);
+  };
+  const wheelsWall = () => {
+    const g = new THREE.Group();
+    g.add(part(0.6, 0.6, 3, plaster, 0, 0.3, 0), part(0.9, 0.12, 3.3, maroon, 0, 2.05, 0));
+    for (const z of [-1.45, 1.45]) g.add(part(0.4, 1.4, 0.18, plaster, 0, 1.3, z));
+    for (let k = 0; k < 5; k++) {
+      const z = -1.04 + k * 0.52;
+      g.add(post(0.2, 0.75, brass, 0, 1.2, z), post(0.215, 0.07, maroon, 0, 0.98, z), post(0.215, 0.07, maroon, 0, 1.42, z), post(0.025, 1.4, wood, 0, 1.3, z));
+    }
+    return bake(g);
+  };
+  const teaStall = () => {
+    const g = new THREE.Group();
+    const cloth = mat(0x2f6b8a, 0.95);
+    g.add(part(0.9, 0.9, 1.5, wood, 0, 0.45, 0.4), globe(0.2, steel, 0, 1.08, 0.7), post(0.13, 0.26, steel, 0, 1.03, 0.2), part(0.4, 0.07, 1.4, wood, -0.2, 0.45, -1), part(0.3, 0.45, 0.08, wood, -0.2, 0.22, -1.6), part(0.3, 0.45, 0.08, wood, -0.2, 0.22, -0.45));
+    for (const [x, z] of [[-0.6, 1.3], [0.6, 1.3], [-0.6, -1.6], [0.6, -1.6]]) g.add(post(0.035, 2.3, wood, x, 1.15, z));
+    const roof = part(1.6, 0.05, 3.3, cloth, 0, 2.32, -0.15);
+    roof.rotation.z = 0.12;
+    g.add(roof);
+    for (let k = 0; k < 5; k++) g.add(post(0.035, 0.1, plaster, -0.25, 0.95, 0 + k * 0.1));
+    return bake(g);
+  };
+  const sacks = () => {
+    const g = new THREE.Group();
+    [[0, 0.24, -0.6], [0, 0.24, 0], [0, 0.24, 0.6], [0.02, 0.62, -0.3], [0, 0.62, 0.3], [0, 1, 0]].forEach(([x, y, z], k) => {
+      const s = globe(0.33, sack, x, y, z);
+      s.scale.set(1.25, 0.68, 0.98);
+      s.rotation.y = k * 0.7;
+      g.add(s);
+    });
+    return bake(g);
+  };
+
+  const stock = [bikes(), bikes(), bikes(), stall(0xc03a34), stall(0x2e6f9c), stall(0xd9a02e), stall(0x3d7a4a), wheelsWall(), wheelsWall(), wheelsWall(), teaStall(), teaStall(), teaStall(), sacks(), sacks(), sacks(), motorbike(0xa3242a), motorbike(0x274f8f)].map((g) => g);
+  return stock.map((g, i) => (i > 15 ? bake(g) : g));
+}
+
+// Someone out walking: legs and arms swing, clothes differ from person to person
+function makeWalkers(count) {
+  const skins = [0xb07a52, 0x9a6540, 0xc08d66].map((c) => mat(c, 0.6));
+  const hair = mat(0x17110f, 0.7);
+  const shoe = mat(0x241d19, 0.7);
+  const dhaka = mat(0xffffff, 0.85, { map: createDhakaTexture() });
+  const colours = [0x9c2f35, 0x2d5f7c, 0xd0a03c, 0x557a45, 0xe5dfd0, 0x5b3a6d, 0xc56a34, 0x2c3140].map((c) => mat(c, 0.9));
+  const pack = mat(0xd05a2a, 0.8);
+  const stripes = mat(0xffffff, 0.9, {
+    map: paint(64, 128, (ctx) => {
+      ['#8e2437', '#d9a63a', '#2d5f7c', '#8e2437'].forEach((c, k) => {
+        ctx.fillStyle = c;
+        ctx.fillRect(0, k * 32, 64, 32);
+      });
+    }),
+  });
+  return Array.from({ length: count }, (_, i) => {
+    const skin = skins[i % 3];
+    const top = colours[(i * 3) % 8];
+    const woman = i % 2 === 1;
+    const lower = woman ? colours[(i * 5 + 2) % 8] : colours[i % 4 ? 7 : 4];
+    const core = new THREE.Group();
+    const torso = mesh(new THREE.CapsuleGeometry(0.18, 0.36, 6, 14), top, 0, 1.2, 0);
+    torso.scale.z = 0.7;
+    const head = globe(0.14, skin, 0, 1.68, 0);
+    head.scale.set(0.9, 1.16, 1);
+    core.add(torso, post(0.06, 0.14, skin, 0, 1.5, 0), head);
+    if (woman) {
+      core.add(mesh(new THREE.CylinderGeometry(0.19, 0.27, 0.6, 16), lower, 0, 0.74, 0), globe(0.155, hair, 0, 1.72, -0.035), globe(0.075, hair, 0, 1.62, -0.17));
+      if (i % 4 === 1) core.add(mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.3, 16), stripes, 0, 0.98, 0)); // patuka
+    } else {
+      core.add(globe(0.148, hair, 0, 1.71, -0.025), mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.2, 14), lower, 0, 0.92, 0));
+      if (i % 4 === 0) core.add(mesh(new THREE.CylinderGeometry(0.115, 0.15, 0.16, 16), dhaka, 0, 1.86, 0));
+      else core.add(part(0.34, 0.52, 0.22, pack, 0, 1.25, -0.24)); // trekker's rucksack
+    }
+    const swing = (x, y, ...bits) => {
+      const g = new THREE.Group();
+      g.add(...bits);
+      bake(g);
+      g.position.set(x, y, 0);
+      return g;
+    };
+    const legs = [-0.09, 0.09].map((x) => swing(x, 0.88, mesh(new THREE.CapsuleGeometry(0.075, 0.66, 4, 10), lower, 0, -0.42, 0), part(0.11, 0.08, 0.24, shoe, 0, -0.84, 0.05)));
+    const arms = [-0.245, 0.245].map((x) => swing(x, 1.4, mesh(new THREE.CapsuleGeometry(0.05, 0.44, 4, 8), top, 0, -0.26, 0), globe(0.05, skin, 0, -0.55, 0)));
+    const g = new THREE.Group();
+    g.add(bake(core), ...legs, ...arms);
+    g.scale.setScalar(0.93 + (i % 4) * 0.04);
+    g.userData.animate = (t) => {
+      const a = Math.sin(t * 6.4 + i * 1.7) * 0.52;
+      [legs[0], arms[1]].forEach((m) => (m.rotation.x = a));
+      [legs[1], arms[0]].forEach((m) => (m.rotation.x = -a));
+      g.position.y = Math.abs(Math.cos(t * 6.4 + i * 1.7)) * 0.03;
+    };
+    return g;
+  });
 }
 
 
@@ -3390,6 +3926,7 @@ const ZONES = [
   },
 ];
 
+const choose = (list) => list[Math.floor(Math.random() * list.length)];
 const std = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 const box = (w, h, d, mat, x = 0, y = 0, z = 0) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -3537,10 +4074,7 @@ class GameWorld {
     const roofMat = brickMaterial('#6d4436');
     const woodMat = woodMaterial(0x5a3826);
     const goldMat = std(BRAND.goldHex, 0.35, { metalness: 0.4 });
-    const fronts = ['#8f4a35', '#a8704a', '#7d4a40', '#96897a', '#b08a62'].map((c, i) => ({
-      front: houseMaterial(c, i),
-      side: brickMaterial(c),
-    }));
+    const oldBrick = brickMaterial('#8f4a35');
 
     this.bannerMat = new THREE.MeshBasicMaterial({ map: createPrestigeBannerTexture(), side: THREE.DoubleSide });
     this.archMat = new THREE.MeshBasicMaterial({ map: createArchTexture() });
@@ -3565,14 +4099,16 @@ class GameWorld {
 
     // views: optional function choosing what stands here, given the place on the route
     const place = (obj, z, span, views) => {
-      obj.userData = { z, span, views };
+      Object.assign(obj.userData, { z, span, views });
       this.scene.add(obj);
       this.scenery.push(obj);
     };
 
     const grove = makeNature();
-    const { modern, palace, lodge } = makeBuildings();
+    const buildings = makeBuildings();
+    const last = {}; // the building most recently put up on each side
     const stupa = makeStupa();
+    const shikhara = makeShikhara();
     const count = 15;
     const step = 10;
     for (const side of [-1, 1]) {
@@ -3586,7 +4122,7 @@ class GameWorld {
           const temple = new THREE.Group();
           for (let t = 0; t < 3; t++) {
             const s = 1 - t * 0.26;
-            temple.add(box(5 * s, 2.2, 5 * s, fronts[0].side, 0, 1.5 + t * 3.1, 0));
+            temple.add(box(5 * s, 2.2, 5 * s, oldBrick, 0, 1.5 + t * 3.1, 0));
             const roof = new THREE.Mesh(new THREE.ConeGeometry(5.4 * s, 1.7, 4), roofMat);
             roof.rotation.y = Math.PI / 4;
             roof.position.y = 3.3 + t * 3.1;
@@ -3597,39 +4133,82 @@ class GameWorld {
           temple.add(spire);
           bake(temple).scale.setScalar(0.92);
           const dome = stupa.clone();
-          g.add(temple, dome);
+          const stone = shikhara.clone();
+          g.add(temple, dome, stone);
           g.position.x = side * 12.4;
           place(g, z, count * step, (zone) => {
-            temple.visible = zone.name === 'Patan' || (zone.name === 'Kathmandu' && i > 7);
-            dome.visible = !temple.visible;
+            const roll = Math.random();
+            const old = zone.open === 0;
+            temple.visible = old && roll < (zone.name === 'Patan' ? 0.55 : 0.4);
+            stone.visible = !temple.visible && old && roll < 0.8;
+            dome.visible = !temple.visible && !stone.visible;
+            temple.scale.set(1, 0.85 + Math.random() * 0.35, 1).multiplyScalar(0.92);
+            dome.scale.setScalar(0.82 + Math.random() * 0.25);
           });
           continue;
         }
-        const h = 7 + ((i * 7 + (side > 0 ? 3 : 0)) % 5) * 1.1;
-        const m = fronts[(i * 2 + (side > 0 ? 1 : 0)) % fronts.length];
-        const mats = [m.side, m.side, m.side, m.side, m.front, m.side];
-        mats[side > 0 ? 1 : 0] = m.front;
-        const house = new THREE.Group();
-        house.add(box(6, h, 8.8, mats, 0, h / 2, 0), box(7.6, 0.5, 9.6, roofMat, 0, h + 0.2, 0), box(5, 0.9, 7, woodMat, 0, h + 0.8, 0));
+        // An empty plot: each time it comes round again it gets a new building, or trees
         const shop = i % 7 === 1;
-        if (shop) showroom(house, side);
-        // Kathmandu mixes old brick with concrete and palaces; the hills have stone lodges
-        const newer = i % 5 === 2 ? palace(i, side) : modern(i, side);
-        const mixed = !shop && i % 2 === 0;
-        const inn = lodge(i, side);
-        g.add(house, newer, inn, trees, pines);
+        if (shop) showroom(g, side);
+        g.add(trees, pines);
         g.position.x = side * 10.6;
-        const rank = ((i * 5 + (side > 0 ? 2 : 0)) % 11) / 11;
+        let current = null;
         place(g, z, count * step, (zone) => {
-          const built = shop || (rank >= zone.open && !(zone.lake && side < 0));
-          newer.visible = built && mixed && zone.name === 'Kathmandu';
-          inn.visible = built && !shop && zone.open > 0;
-          house.visible = built && !newer.visible && !inn.visible;
-          trees.visible = !built && !zone.pines;
-          pines.visible = !built && !!zone.pines;
+          if (current) buildings.give(current);
+          current = null;
+          if (shop || (Math.random() >= zone.open && !(zone.lake && side < 0))) {
+            const roll = Math.random();
+            let style = 'newari';
+            if (!shop && zone.name === 'Kathmandu') style = roll < 0.4 ? 'newari' : roll < 0.84 ? 'modern' : 'palace';
+            else if (!shop && zone.name === 'Patan') style = roll < 0.86 ? 'newari' : 'palace';
+            else if (!shop) style = roll < 0.8 ? 'lodge' : 'newari';
+            current = buildings.take(style, last[side]) || buildings.take('newari', last[side]);
+          }
+          if (current) {
+            last[side] = current.userData;
+            current.rotation.y = side > 0 ? 0 : Math.PI;
+            current.position.x = shop ? 0 : side * Math.random() * 0.7;
+            g.add(current);
+          }
+          trees.visible = !current && !zone.pines;
+          pines.visible = !current && !!zone.pines;
+          for (const grove of [trees, pines]) {
+            grove.rotation.y = Math.random() * Math.PI * 2;
+            grove.scale.setScalar(0.8 + Math.random() * 0.45);
+          }
         });
       }
     }
+
+    // Stalls, parked motorbikes, prayer wheels and more, reshuffled as they pass
+    const goods = makeRoadside();
+    for (const [side, spots] of [[-1, [-2, -27, -40, -77, -102, -115, -139]], [1, [-4, -29, -41, -79, -104, -113, -141]]]) {
+      for (const z of spots) {
+        const g = new THREE.Group();
+        let current = null;
+        g.position.x = side * 6.25;
+        place(g, z, 150, () => {
+          if (current) goods.push(current);
+          current?.removeFromParent();
+          current = Math.random() < 0.85 ? goods.splice(Math.floor(Math.random() * goods.length), 1)[0] : null;
+          if (!current) return;
+          current.rotation.y = (side > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.3;
+          g.add(current);
+        });
+        g.userData.far = 95;
+      }
+    }
+
+    // People walking up and down the pavements
+    this.walkers = makeWalkers(10).map((g, i) => {
+      const side = i % 2 ? 1 : -1;
+      g.position.x = side * (4.95 + (i % 3) * 0.12);
+      const pace = (i % 4 < 2 ? 1 : -1) * (1 + (i % 3) * 0.18);
+      g.rotation.y = pace > 0 ? 0 : Math.PI;
+      place(g, -i * 15 - 6, 150);
+      Object.assign(g.userData, { pace, far: 70 });
+      return g;
+    });
 
     // Street wires in the two old cities
     for (let i = 0; i < 6; i++) {
@@ -3668,7 +4247,7 @@ class GameWorld {
     this.gate = new THREE.Group();
     this.gateMat = new THREE.MeshBasicMaterial({ map: gateTexture('', '') });
     for (const x of [-5.6, 5.6]) {
-      this.gate.add(box(1.1, 6.4, 1.1, fronts[0].side, x, 3.2, 0), box(1.4, 0.3, 1.4, woodMat, x, 6.5, 0));
+      this.gate.add(box(1.1, 6.4, 1.1, oldBrick, x, 3.2, 0), box(1.4, 0.3, 1.4, woodMat, x, 6.5, 0));
       const cap = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1, 4), roofMat);
       cap.rotation.y = Math.PI / 4;
       cap.position.set(x, 8.95, 0);
@@ -3843,14 +4422,26 @@ class GameWorld {
 
   _buildObstacles() {
     this.deliveryMat = std(0xffffff, 0.6, { map: createDeliveryTexture() });
+    this.recent = {};
     this.pools = makeObstacles(this.deliveryMat);
     for (const pool of Object.values(this.pools)) this.scene.add(...pool);
   }
 
   takeObstacle(type) {
-    // Any one that is free, so the street stays varied
+    // Skip the kinds seen most recently, so the same thing never comes twice in a row
     const pool = this.pools[type];
-    return pool.splice(Math.floor(Math.random() * pool.length), 1)[0] || null;
+    const seen = (this.recent[type] ??= []);
+    const fresh = pool.filter((m) => !seen.includes(m.userData.kind));
+    const mesh = choose(fresh.length ? fresh : pool);
+    if (!mesh) return null;
+    pool.splice(pool.indexOf(mesh), 1);
+    const { kind, len } = mesh.userData;
+    seen.push(kind);
+    if (seen.length > 3) seen.shift();
+    // Nothing on a real street is parked perfectly straight
+    const loose = type === 'high' || kind === 'rug' ? 0.05 : len > 5 ? 0.035 : 0.16;
+    mesh.rotation.y = (Math.random() - 0.5) * 2 * loose;
+    return mesh;
   }
 
   releaseObstacle(type, mesh) {
@@ -4078,11 +4669,13 @@ class GameWorld {
     const placeAt = (d) => ZONES[Math.floor(Math.max(0, d) / ZONE_LENGTH) % ZONES.length];
     for (const o of this.scenery) {
       const u = o.userData;
-      u.z += moved;
+      u.z += moved + (u.pace || 0) * dt;
       const wrapped = u.z > 14;
       if (wrapped) u.z -= u.span;
+      else if (u.z < 14 - u.span) u.z += u.span;
       o.position.z = u.z;
       if (u.far) o.visible = u.z > -u.far;
+      if (u.pace && o.visible) u.animate(t);
       if (u.views && (wrapped || redress)) u.views(placeAt(s.dist - u.z));
     }
     const border = Math.max(1, Math.ceil((s.dist - 12) / ZONE_LENGTH));

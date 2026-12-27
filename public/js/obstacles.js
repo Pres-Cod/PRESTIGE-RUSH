@@ -1,21 +1,37 @@
 // Everything standing or walking in the road.
 // type says how to beat it: 'truck' (go round), 'low' (jump) or 'high' (duck).
 import * as THREE from 'three';
-import { carpetMaterial, woodMaterial } from './art.js';
+import { carpetMaterial, shade, weather, woodMaterial } from './art.js';
 import { makeAnimals } from './animals.js';
 import { bake, mat, mesh, paint } from './nepal.js';
 import { BRAND, createDhakaTexture, createDuckSignTexture, createRugRollTexture, createSpiralCapTexture, createTruckTexture } from './textures.js';
+
+// Dust and mud, heaviest towards the wheels
+function grime(ctx, w, h) {
+  const g = ctx.createLinearGradient(0, h * 0.45, 0, h);
+  g.addColorStop(0, 'rgba(120,98,70,0)');
+  g.addColorStop(1, 'rgba(104,84,60,0.6)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  weather(ctx, w, h, 0.08, 0.25);
+}
 
 const block = (w, h, d, material, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
 
 // How many of each to keep ready. len and top are what the carpet can hit.
 const STOCK = {
-  truck: [['goods', 5, 7, 3.3], ['bus', 6, 7, 3.4], ['tempo', 3, 3.4, 2.6], ['taxi', 3, 4, 1.9], ['cow', 5, 2.6, 2]],
-  low: [['rug', 7, 0.9], ['baskets', 5, 0.9], ['pots', 5, 0.9], ['dog', 6, 0.9], ['monkey', 6, 0.9], ['langur', 5, 0.9]],
-  high: [['gate', 11, 0.9], ['shawls', 9, 0.9], ['bamboo', 8, 0.9]],
+  truck: [
+    ['goods', 6, 7, 3.3], ['bus', 5, 7, 3.4], ['tempo', 3, 3.4, 2.6], ['taxi', 3, 4, 1.9], ['cow', 5, 2.6, 2],
+    ['tractor', 3, 6.6, 2.3], ['rickshaw', 3, 3, 2.4], ['cart', 4, 2.6, 2.4],
+  ],
+  low: [
+    ['rug', 4, 0.9], ['baskets', 4, 0.9], ['pots', 4, 0.9], ['dog', 6, 0.9], ['monkey', 6, 0.9], ['langur', 4, 0.9],
+    ['bricks', 4, 0.9], ['sacks', 4, 0.9], ['roadwork', 4, 0.9],
+  ],
+  high: [['gate', 7, 0.9], ['shawls', 8, 0.9], ['bamboo', 7, 0.9], ['banner', 8, 0.9]],
 };
 export const ANIMALS = ['cow', 'dog', 'monkey', 'langur'];
-export const VEHICLES = ['goods', 'bus', 'tempo', 'taxi'];
+export const VEHICLES = ['goods', 'bus', 'tempo', 'taxi', 'tractor', 'rickshaw'];
 
 export function makeObstacles(deliveryMat) {
   const gold = mat(BRAND.goldHex, 0.4, { metalness: 0.3 });
@@ -48,22 +64,64 @@ export function makeObstacles(deliveryMat) {
   const flower = new THREE.SphereGeometry(0.13, 8, 6);
   const animals = makeAnimals();
 
-  const wheels = (zs, r = 1, width = 1) => zs.map((z) => {
-    const w = mesh(wheel, dark, 0, 0.42 * r, z);
+  const wheels = (zs, r = 1, width = 1) => zs.flatMap((z) => [[dark, r, width], [chrome, r * 0.5, width * 1.02]].map(([m, size, wide]) => {
+    const w = mesh(wheel, m, 0, 0.42 * r, z);
     w.rotation.z = Math.PI / 2;
-    w.scale.set(r, width, r);
+    w.scale.set(size, wide, size);
     return w;
-  });
+  }));
 
-  const trucks = [['#2b5f4c', 'HORN PLEASE'], ['#2c4f78', 'नेपाल घुमौं'], ['#94402c', 'VISIT NEPAL']].map(([c, text]) => ({
-    side: mat(c, 0.38, { metalness: 0.35 }),
+  // Panelled truck sides with hand-painted flowers, borders and road dust
+  const panels = (c) => mat(0xffffff, 0.45, {
+    metalness: 0.2,
+    map: paint(768, 360, (ctx) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 768, 360);
+      ctx.fillStyle = '#e0ad45';
+      ctx.fillRect(0, 0, 768, 16);
+      ctx.fillRect(0, 262, 768, 10);
+      for (let k = 0; k < 5; k++) {
+        const x = 14 + k * 150;
+        ctx.fillStyle = shade(c, 1.35);
+        ctx.fillRect(x, 34, 138, 210);
+        ctx.fillStyle = shade(c, 0.75);
+        ctx.fillRect(x + 9, 43, 120, 192);
+        for (let n = 0; n < 8; n++) {
+          const a = (n / 8) * Math.PI * 2;
+          ctx.fillStyle = n % 2 ? '#f3e7cd' : k % 2 ? '#e8743a' : '#e8c04a';
+          ctx.beginPath();
+          ctx.arc(x + 69 + Math.cos(a) * 32, 139 + Math.sin(a) * 32, 16, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#b02a30';
+        ctx.beginPath();
+        ctx.arc(x + 69, 139, 19, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let x = 0; x < 768; x += 32) {
+        ctx.fillStyle = (x / 32) % 2 ? '#b02a30' : '#f3e7cd';
+        ctx.beginPath();
+        ctx.moveTo(x, 274);
+        ctx.lineTo(x + 16, 304);
+        ctx.lineTo(x + 32, 274);
+        ctx.fill();
+      }
+      grime(ctx, 768, 360);
+    }),
+  });
+  const trucks = [
+    ['#2b5f4c', 'HORN PLEASE'], ['#2c4f78', 'नेपाल घुमौं'], ['#94402c', 'VISIT NEPAL'], ['#5c3a68', 'फेरि भेटौंला'], ['#8a6a1f', 'SLOW DRIVE'],
+  ].map(([c, text]) => ({
+    cab: mat(c, 0.38, { metalness: 0.35 }),
+    side: panels(c),
     back: mat(0xffffff, 0.6, { map: createTruckTexture(c, text) }),
   }));
-  trucks.push({ side: mat(BRAND.navyHex, 0.38, { metalness: 0.35 }), back: deliveryMat });
+  const navy = mat(BRAND.navyHex, 0.38, { metalness: 0.35 });
+  trucks.push({ cab: navy, side: navy, back: deliveryMat });
   const tarp = mat(0x4a5148, 0.95);
 
   // Local buses, painted by route
-  const buses = [['#1f5fa8', '#f1efe8', 'काठमाडौं – पोखरा'], ['#2f7d4f', '#f3e9c9', 'पाटन – थमेल'], ['#b5352f', '#f1efe8', 'काठमाडौं – लुम्बिनी']].map(([main, band, route]) => ({
+  const buses = [['#1f5fa8', '#f1efe8', 'काठमाडौं – पोखरा'], ['#2f7d4f', '#f3e9c9', 'पाटन – थमेल'], ['#b5352f', '#f1efe8', 'काठमाडौं – लुम्बिनी'], ['#d8d4c8', '#1f6f7d', 'भक्तपुर – रत्नपार्क'], ['#c9831f', '#4b1f24', 'जोमसोम – पोखरा']].map(([main, band, route]) => ({
     paint: mat(main, 0.35, { metalness: 0.3 }),
     side: mat(0xffffff, 0.4, {
       map: paint(1024, 384, (ctx) => {
@@ -84,6 +142,7 @@ export function makeObstacles(deliveryMat) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(route, 512, 227, 900);
+        grime(ctx, 1024, 384);
       }),
     }),
     back: mat(0xffffff, 0.45, {
@@ -108,6 +167,7 @@ export function makeObstacles(deliveryMat) {
         ctx.fillStyle = '#1b1b1b';
         ctx.font = 'bold 30px "Kohinoor Devanagari", Mangal, sans-serif';
         ctx.fillText('बा २ ख ७०', 192, 364, 130);
+        grime(ctx, 384, 448);
       }),
     }),
   }));
@@ -140,7 +200,8 @@ export function makeObstacles(deliveryMat) {
   const build = {
     goods: (g, i) => {
       const t = trucks[i % trucks.length];
-      g.add(block(2.15, 2.3, 5.1, [t.side, t.side, t.side, t.side, t.back, t.side], 0, 1.75, 0.95), block(2.05, 1.9, 1.5, t.side, 0, 1.5, -2.6));
+      g.add(block(2.15, 2.3, 5.1, [t.side, t.side, t.cab, dark, t.back, t.cab], 0, 1.75, 0.95), block(2.05, 1.9, 1.5, t.cab, 0, 1.5, -2.6));
+      g.add(block(2.08, 0.6, 0.9, glass, 0, 1.95, -2.75), block(1.8, 0.35, 1, t.cab, 0, 2.6, -2.5));
       g.add(block(2.22, 0.1, 5.2, tarp, 0, 2.94, 0.95), block(2.26, 0.12, 0.12, gold, 0, 2.92, 3.5), block(2.15, 0.22, 0.2, dark, 0, 0.5, 3.45));
       for (const x of [-0.82, 0.82]) g.add(block(0.3, 0.2, 0.06, red, x, 0.78, 3.52));
       g.add(...wheels([-2.4, 1.2, 2.5]));
@@ -186,6 +247,105 @@ export function makeObstacles(deliveryMat) {
       g.add(block(1.5, 0.14, 0.14, dark, 0, 0.5, 1.82), block(0.5, 0.18, 0.05, gold, 0, 0.7, 1.87), ...wheels([-1.15, 1.15], 0.72, 0.68));
       for (const x of [-0.62, 0.62]) g.add(block(0.24, 0.17, 0.08, red, x, 0.86, 1.72));
     },
+    // Tractor hauling a trailer of sand, driver up on the seat
+    tractor: (g, i) => {
+      const bodywork = mat([0xb0312b, 0x2a5f9e, 0x3d7a3f][i % 3], 0.4, { metalness: 0.3 });
+      const sand = mat(0xc2a676, 1);
+      const pile = mesh(new THREE.SphereGeometry(1, 20, 12), sand, 0, 1.35, 1.6);
+      pile.scale.set(0.95, 0.75, 1.65);
+      g.add(pile, block(2.05, 0.16, 3.6, bodywork, 0, 0.92, 1.6), ...wheels([1.5], 1.1, 0.92));
+      for (const x of [-1, 1]) g.add(block(0.08, 0.6, 3.6, bodywork, x, 1.25, 1.6));
+      for (const z of [-0.2, 3.4]) g.add(block(2.05, 0.6, 0.08, bodywork, 0, 1.25, z));
+      g.add(block(1.5, 0.22, 0.05, sign, 0, 1.25, 3.46));
+      g.add(block(0.75, 0.6, 1.5, bodywork, 0, 1.15, -2.6), block(0.6, 0.1, 0.5, dark, 0, 1.2, -1.5), block(0.08, 0.9, 0.08, dark, 0.25, 1.9, -2.7), ...wheels([-1.6], 1.45, 0.78), ...wheels([-3], 0.8, 0.6));
+      for (const x of [-0.72, 0.72]) g.add(block(0.4, 0.08, 1.1, bodywork, x, 1.5, -1.6));
+      g.add(mesh(new THREE.CapsuleGeometry(0.2, 0.4, 6, 14), shirt, 0, 1.65, -1.5), mesh(new THREE.SphereGeometry(0.16, 14, 12), skin, 0, 2.14, -1.5), mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.16, 16), shawls[4], 0, 2.3, -1.5));
+    },
+    // Thamel cycle rickshaw with its painted hood
+    rickshaw: (g, i) => {
+      const hood = mesh(new THREE.CylinderGeometry(0.72, 0.72, 1.25, 18, 1, true, -0.4, Math.PI + 0.5), shawls[i % 4], 0, 1.5, 0.75);
+      hood.rotation.set(0, 0, Math.PI / 2);
+      hood.scale.set(1, 1, 1);
+      const rim = new THREE.TorusGeometry(0.44, 0.04, 8, 26);
+      for (const [x, z] of [[-0.72, 0.8], [0.72, 0.8], [0, -1.05]]) {
+        const w = mesh(rim, dark, x, 0.48, z);
+        w.rotation.y = Math.PI / 2;
+        g.add(w, block(0.03, 0.84, 0.03, chrome, x, 0.48, z), block(0.03, 0.03, 0.84, chrome, x, 0.48, z));
+      }
+      g.add(hood, block(1.25, 0.3, 0.7, shawls[(i + 1) % 4], 0, 0.95, 0.65), block(1.2, 0.08, 1, wood, 0, 0.62, 0.6), block(0.06, 0.06, 1.9, chrome, 0, 0.75, -0.3), block(0.05, 0.7, 0.05, chrome, 0, 0.95, -0.95));
+      g.add(block(0.62, 0.04, 0.04, chrome, 0, 1.3, -0.95), block(0.22, 0.08, 0.3, dark, 0, 1.05, -0.35), block(1.1, 0.2, 0.05, gold, 0, 0.72, 1.2));
+      g.add(mesh(new THREE.CapsuleGeometry(0.17, 0.42, 6, 14), shirt, 0, 1.45, -0.4), mesh(new THREE.SphereGeometry(0.15, 14, 12), skin, 0, 1.92, -0.42), mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.15, 16), shawls[4], 0, 2.07, -0.42));
+    },
+    // Fruit seller's handcart
+    cart: (g, i) => {
+      const fruits = [orange, greens, mat(0xc8342b, 0.5), mat(0xe6c235, 0.55)];
+      g.add(block(1.7, 0.1, 2.2, wood, 0, 0.92, 0), block(1.7, 0.2, 0.06, wood, 0, 1.03, 1.1), block(0.06, 0.2, 2.2, wood, 0.85, 1.03, 0), block(0.06, 0.2, 2.2, wood, -0.85, 1.03, 0));
+      const rim = new THREE.TorusGeometry(0.36, 0.045, 8, 24);
+      for (const x of [-0.92, 0.92]) for (const z of [-0.72, 0.72]) {
+        const w = mesh(rim, dark, x, 0.4, z);
+        w.rotation.y = Math.PI / 2;
+        g.add(w, block(0.03, 0.7, 0.04, wood, x, 0.4, z), block(0.03, 0.04, 0.7, wood, x, 0.4, z), block(0.06, 0.5, 0.06, wood, x * 0.88, 0.65, z));
+      }
+      for (let k = 0; k < 4; k++) {
+        for (let n = 0; n < 16; n++) {
+          const a = n * 2.4;
+          const r = Math.sqrt(n) * 0.095;
+          g.add(mesh(new THREE.SphereGeometry(0.1, 9, 7), fruits[(k + i) % 4], (k % 2 ? 0.42 : -0.42) + Math.cos(a) * r, 1.06 + (0.38 - r) * 0.6, (k > 1 ? 0.52 : -0.5) + Math.sin(a) * r));
+        }
+      }
+      g.add(block(0.05, 1.4, 0.05, bamboo, 0, 1.6, 0), mesh(new THREE.ConeGeometry(1.15, 0.4, 12, 1, true), shawls[i % 4], 0, 2.35, 0));
+    },
+    // Kiln bricks stacked for a building site
+    bricks: (g) => {
+      for (let y = 0; y < 5; y++) {
+        for (let k = 0; k < 8 - (y > 3 ? 3 : 0); k++) {
+          const b = block(0.27, 0.13, 0.62, clay, -0.98 + k * 0.285 + (y % 2) * 0.03, 0.07 + y * 0.145, (Math.random() - 0.5) * 0.1);
+          b.rotation.y = (Math.random() - 0.5) * 0.12;
+          g.add(b);
+        }
+      }
+      for (const [x, z] of [[-0.7, 0.62], [0.35, 0.7], [0.9, 0.58]]) {
+        const b = block(0.27, 0.13, 0.5, clay, x, 0.07, z);
+        b.rotation.y = x * 2;
+        g.add(b);
+      }
+    },
+    sacks: (g) => {
+      const jute = mat(0xb79f74, 1);
+      for (const [x, y, z] of [[-0.8, 0.22, 0], [0, 0.22, 0.05], [0.8, 0.22, 0], [-0.4, 0.55, 0], [0.42, 0.55, 0.04]]) {
+        const m = mesh(new THREE.SphereGeometry(0.44, 16, 12), jute, x, y, z);
+        m.scale.set(1.02, 0.5, 0.75);
+        m.rotation.y = x;
+        g.add(m, block(0.05, 0.12, 0.12, wicker, x + 0.44, y + 0.02, z));
+      }
+    },
+    // Road repair: striped barrier, cones and a heap of gravel
+    roadwork: (g) => {
+      const tape = mat(0xffffff, 0.7, {
+        map: paint(256, 48, (ctx) => {
+          ctx.fillStyle = '#f3efe6';
+          ctx.fillRect(0, 0, 256, 48);
+          ctx.fillStyle = '#c8342b';
+          for (let x = -48; x < 256; x += 64) {
+            ctx.beginPath();
+            ctx.moveTo(x, 48);
+            ctx.lineTo(x + 32, 48);
+            ctx.lineTo(x + 64, 0);
+            ctx.lineTo(x + 32, 0);
+            ctx.fill();
+          }
+        }),
+      });
+      g.add(block(2, 0.28, 0.06, tape, 0, 0.74, 0), block(2, 0.2, 0.06, tape, 0, 0.36, 0));
+      for (const x of [-0.85, 0.85]) g.add(block(0.08, 0.9, 0.08, wood, x, 0.45, 0), block(0.08, 0.08, 0.7, wood, x, 0.05, 0));
+      for (const x of [-0.45, 0.5]) g.add(mesh(new THREE.ConeGeometry(0.16, 0.55, 14), orange, x, 0.32, 0.42), block(0.4, 0.05, 0.4, orange, x, 0.03, 0.42), mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.12, 14), shirt, x, 0.33, 0.42));
+      const rubble = mat(0x86807a, 1);
+      for (let k = 0; k < 22; k++) {
+        const m = mesh(new THREE.DodecahedronGeometry(0.07 + Math.random() * 0.09), rubble, (Math.random() - 0.5) * 1.9, 0.08 + Math.random() * 0.14, -0.35 - Math.random() * 0.3);
+        m.rotation.set(k, k * 2, 0);
+        g.add(m);
+      }
+    },
     rug: (g) => {
       const r = mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.35, 20), [roll, cap, cap], 0, 0.46, 0);
       r.rotation.z = Math.PI / 2;
@@ -227,6 +387,30 @@ export function makeObstacles(deliveryMat) {
       g.add(bar);
       for (let k = 0; k < 4; k++) g.add(mesh(cloth, shawls[(k + i) % 5], -0.84 + k * 0.56, 2.43, 0));
       g.add(block(1.3, 0.36, 0.05, sign, 0, 3.3, 0.05));
+    },
+    // Festival banner slung low between two bamboo poles
+    banner: (g, i) => {
+      const [text, back] = [['शुभ यात्रा', '#9c2430'], ['नमस्ते', '#1f4f8a'], ['शुभ दीपावली', '#5a2f6b'], ['VISIT NEPAL', '#1d6b52']][i % 4];
+      const face = mat(0xffffff, 0.9, {
+        map: paint(512, 256, (ctx) => {
+          ctx.fillStyle = back;
+          ctx.fillRect(0, 0, 512, 256);
+          ctx.strokeStyle = '#e8b84b';
+          ctx.lineWidth = 10;
+          ctx.strokeRect(14, 14, 484, 228);
+          ctx.fillStyle = '#fff6e2';
+          ctx.font = 'bold 84px "Kohinoor Devanagari", "Noto Sans Devanagari", Mangal, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, 256, 134, 440);
+        }),
+      });
+      for (const x of [-1.2, 1.2]) g.add(mesh(new THREE.CylinderGeometry(0.05, 0.075, 3.9, 10), bamboo, x, 1.95, 0), mesh(new THREE.ConeGeometry(0.3, 0.9, 8), greens, x, 4.1, 0));
+      g.add(block(2.35, 1.25, 0.05, face, 0, 2.55, 0));
+      for (let k = 0; k < 13; k++) {
+        const x = -1.14 + k * 0.19;
+        g.add(mesh(flower, marigold[k % 2], x, 1.84 - Math.sin((k / 12) * Math.PI) * 0.08, 0.05), mesh(flower, marigold[(k + 1) % 2], x, 3.28 - Math.sin((k / 12) * Math.PI) * 0.12, 0.05));
+      }
     },
     // Builders' bamboo scaffold, with a langur sitting on top
     bamboo: (g) => {
